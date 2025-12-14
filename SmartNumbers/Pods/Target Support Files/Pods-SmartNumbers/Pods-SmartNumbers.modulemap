@@ -1,0 +1,6 @@
+framework module Pods_SmartNumbers {
+  umbrella header "Pods-SmartNumbers-umbrella.h"
+
+  export *
+  module * { export * }
+}
