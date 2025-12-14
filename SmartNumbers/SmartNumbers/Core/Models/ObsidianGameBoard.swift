@@ -10,76 +10,108 @@ import Foundation
 /// Represents the complete state of a game board
 final class ObsidianGameBoard: Codable {
 
+    // MARK: - Internal State Container
+
+    private struct BoardStateContainer: Codable {
+        var tiles: [JasperTilePiece]
+        var points: Int
+        var multiplier: Double
+        var target: Int
+        var finished: Bool
+        var won: Bool
+    }
+
     // MARK: - Properties
 
     /// The size of the grid (4 for target mode, 5 for endless)
     let gridDimension: Int
 
-    /// All tiles currently on the board
-    private(set) var activeTiles: [JasperTilePiece]
-
     /// The current game mode
     let playMode: PorcelainGameMode
 
+    private var stateContainer: BoardStateContainer
+
+    /// All tiles currently on the board
+    var activeTiles: [JasperTilePiece] {
+        stateContainer.tiles
+    }
+
     /// Current score (for endless mode)
-    private(set) var accumulatedScore: Int = 0
+    var accumulatedScore: Int {
+        stateContainer.points
+    }
 
     /// Score multiplier (doubles when two char_16 are eliminated)
-    private(set) var scoreAmplifier: Double = 1.0
+    var scoreAmplifier: Double {
+        stateContainer.multiplier
+    }
 
     /// Target level (for target mode)
-    var targetDenomination: Int = 3
+    var targetDenomination: Int {
+        get { stateContainer.target }
+        set { stateContainer.target = newValue }
+    }
 
     /// Whether the game is over
-    private(set) var isTerminated: Bool = false
+    var isTerminated: Bool {
+        stateContainer.finished
+    }
 
     /// Whether the target was achieved (for target mode)
-    private(set) var objectiveAchieved: Bool = false
+    var objectiveAchieved: Bool {
+        stateContainer.won
+    }
 
     // MARK: - Initialization
 
     init(playMode: PorcelainGameMode, targetLevel: Int = 3) {
         self.playMode = playMode
         self.gridDimension = playMode.gridDimension
-        self.activeTiles = []
-        self.targetDenomination = targetLevel
-        self.accumulatedScore = 0
-        self.scoreAmplifier = 1.0
+        self.stateContainer = BoardStateContainer(
+            tiles: [],
+            points: 0,
+            multiplier: 1.0,
+            target: targetLevel,
+            finished: false,
+            won: false
+        )
     }
 
     // MARK: - Grid Access
 
     /// Get tile at specific position
     func tileAt(row: Int, column: Int) -> JasperTilePiece? {
-        return activeTiles.first { $0.rowIndex == row && $0.columnIndex == column }
+        stateContainer.tiles.first { piece in
+            piece.rowIndex == row && piece.columnIndex == column
+        }
     }
 
     /// Get tile at coordinate
     func tileAt(coordinate: GridCoordinate) -> JasperTilePiece? {
-        return tileAt(row: coordinate.row, column: coordinate.column)
+        tileAt(row: coordinate.row, column: coordinate.column)
     }
 
     /// Check if position is empty
     func isVacant(row: Int, column: Int) -> Bool {
-        return tileAt(row: row, column: column) == nil
+        tileAt(row: row, column: column) == nil
     }
 
     /// Get all empty positions
     func vacantCoordinates() -> [GridCoordinate] {
-        var empties: [GridCoordinate] = []
-        for row in 0..<gridDimension {
-            for col in 0..<gridDimension {
-                if isVacant(row: row, column: col) {
-                    empties.append(GridCoordinate(row: row, column: col))
-                }
+        var emptySpots = [GridCoordinate]()
+        for rowIdx in 0..<gridDimension {
+            for colIdx in 0..<gridDimension {
+                guard isVacant(row: rowIdx, column: colIdx) else { continue }
+                emptySpots.append(GridCoordinate(row: rowIdx, column: colIdx))
             }
         }
-        return empties
+        return emptySpots
     }
 
     /// Check if board is completely full
     var isCompletelyFilled: Bool {
-        return activeTiles.count >= gridDimension * gridDimension
+        let totalCells = gridDimension * gridDimension
+        return stateContainer.tiles.count >= totalCells
     }
 
     // MARK: - Tile Management
@@ -87,82 +119,90 @@ final class ObsidianGameBoard: Codable {
     /// Place a new tile on the board
     @discardableResult
     func insertTile(_ tile: JasperTilePiece) -> Bool {
-        guard isVacant(row: tile.rowIndex, column: tile.columnIndex) else { return false }
-        activeTiles.append(tile)
+        guard isVacant(row: tile.rowIndex, column: tile.columnIndex) else {
+            return false
+        }
+        stateContainer.tiles.append(tile)
         return true
     }
 
     /// Force insert a tile (used for merged tiles)
     func forceInsertTile(_ tile: JasperTilePiece) {
-        activeTiles.append(tile)
+        stateContainer.tiles.append(tile)
     }
 
     /// Remove a tile from the board
     func extractTile(at coordinate: GridCoordinate) {
-        activeTiles.removeAll { $0.rowIndex == coordinate.row && $0.columnIndex == coordinate.column }
+        stateContainer.tiles.removeAll { piece in
+            piece.rowIndex == coordinate.row && piece.columnIndex == coordinate.column
+        }
     }
 
     /// Remove tile by reference
     func extractTile(_ tile: JasperTilePiece) {
-        activeTiles.removeAll { $0.uniqueToken == tile.uniqueToken }
+        stateContainer.tiles.removeAll { piece in
+            piece.uniqueToken == tile.uniqueToken
+        }
     }
 
     /// Spawn a new tile at a random empty position
     @discardableResult
     func spawnRandomTile() -> JasperTilePiece? {
-        let empties = vacantCoordinates()
-        guard !empties.isEmpty else { return nil }
+        let availableSpots = vacantCoordinates()
+        guard let chosenSpot = availableSpots.randomElement() else {
+            return nil
+        }
 
-        let randomPosition = empties.randomElement()!
-        let newTile = JasperTilePiece(
+        let freshTile = JasperTilePiece(
             denomination: MosaicConstants.minimumTileValue,
-            rowIndex: randomPosition.row,
-            columnIndex: randomPosition.column
+            rowIndex: chosenSpot.row,
+            columnIndex: chosenSpot.column
         )
-        insertTile(newTile)
-        return newTile
+        insertTile(freshTile)
+        return freshTile
     }
 
     // MARK: - Score Management
 
     /// Add points to the score
     func appendScore(_ points: Int) {
-        let amplifiedPoints = Int(Double(points) * scoreAmplifier)
-        accumulatedScore += amplifiedPoints
+        let boostedPoints = Int(Double(points) * stateContainer.multiplier)
+        stateContainer.points += boostedPoints
     }
 
     /// Double the score multiplier (when two char_16 eliminated)
     func amplifyScoreMultiplier() {
-        scoreAmplifier *= Double(MosaicConstants.eliminationBonusMultiplier)
-        // Also double the current score
-        accumulatedScore *= Int(MosaicConstants.eliminationBonusMultiplier)
+        let bonusFactor = Double(MosaicConstants.eliminationBonusMultiplier)
+        stateContainer.multiplier *= bonusFactor
+        stateContainer.points *= Int(MosaicConstants.eliminationBonusMultiplier)
     }
 
     // MARK: - Game State
 
     /// Mark the game as over
     func terminateGame() {
-        isTerminated = true
+        stateContainer.finished = true
     }
 
     /// Mark target as achieved
     func achieveObjective() {
-        objectiveAchieved = true
+        stateContainer.won = true
     }
 
     /// Check if any moves are possible
     func hasValidMoves() -> Bool {
-        // If there are empty spaces, moves are possible
-        if !isCompletelyFilled { return true }
+        guard isCompletelyFilled else { return true }
 
-        // Check if any adjacent tiles can merge
-        for tile in activeTiles {
-            let adjacentDirections: [GlideDirection] = [.northward, .southward, .westward, .eastward]
-            for direction in adjacentDirections {
-                let adjacentCoord = tile.gridPosition.adjacentCoordinate(direction: direction)
-                if adjacentCoord.isWithinBounds(gridSize: gridDimension),
-                   let adjacentTile = tileAt(coordinate: adjacentCoord),
-                   tile.canUnifyWith(adjacentTile) {
+        for tile in stateContainer.tiles {
+            let adjacentVectors: [GlideDirection] = [.northward, .southward, .westward, .eastward]
+
+            for vector in adjacentVectors {
+                let neighborCoord = tile.gridPosition.adjacentCoordinate(direction: vector)
+
+                guard neighborCoord.isWithinBounds(gridSize: gridDimension) else { continue }
+                guard let neighborTile = tileAt(coordinate: neighborCoord) else { continue }
+
+                if tile.canUnifyWith(neighborTile) {
                     return true
                 }
             }
@@ -173,42 +213,52 @@ final class ObsidianGameBoard: Codable {
 
     /// Get the highest tile value on the board
     var peakDenomination: Int {
-        return activeTiles.map { $0.denomination }.max() ?? 0
+        stateContainer.tiles.map(\.denomination).max() ?? 0
     }
 
     /// Check if target is reached (for target mode)
     func hasReachedTarget() -> Bool {
-        return peakDenomination >= targetDenomination
+        peakDenomination >= stateContainer.target
     }
 
     // MARK: - Reset
 
     /// Clear the board and reset state
     func purgeAndReset() {
-        activeTiles.removeAll()
-        accumulatedScore = 0
-        scoreAmplifier = 1.0
-        isTerminated = false
-        objectiveAchieved = false
+        stateContainer = BoardStateContainer(
+            tiles: [],
+            points: 0,
+            multiplier: 1.0,
+            target: stateContainer.target,
+            finished: false,
+            won: false
+        )
     }
 
     // MARK: - Deep Copy
 
     func duplicateState() -> ObsidianGameBoard {
-        let copy = ObsidianGameBoard(playMode: playMode, targetLevel: targetDenomination)
-        copy.activeTiles = activeTiles.map { tile in
+        let clonedBoard = ObsidianGameBoard(playMode: playMode, targetLevel: stateContainer.target)
+
+        let clonedTiles = stateContainer.tiles.map { originalTile in
             JasperTilePiece(
-                denomination: tile.denomination,
-                rowIndex: tile.rowIndex,
-                columnIndex: tile.columnIndex,
-                uniqueToken: tile.uniqueToken
+                denomination: originalTile.denomination,
+                rowIndex: originalTile.rowIndex,
+                columnIndex: originalTile.columnIndex,
+                uniqueToken: originalTile.uniqueToken
             )
         }
-        copy.accumulatedScore = accumulatedScore
-        copy.scoreAmplifier = scoreAmplifier
-        copy.isTerminated = isTerminated
-        copy.objectiveAchieved = objectiveAchieved
-        return copy
+
+        clonedBoard.stateContainer = BoardStateContainer(
+            tiles: clonedTiles,
+            points: stateContainer.points,
+            multiplier: stateContainer.multiplier,
+            target: stateContainer.target,
+            finished: stateContainer.finished,
+            won: stateContainer.won
+        )
+
+        return clonedBoard
     }
 }
 
@@ -230,25 +280,35 @@ extension ObsidianGameBoard {
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(gridDimension, forKey: .gridDimension)
-        try container.encode(activeTiles, forKey: .activeTiles)
+        try container.encode(stateContainer.tiles, forKey: .activeTiles)
         try container.encode(playMode, forKey: .playMode)
-        try container.encode(accumulatedScore, forKey: .accumulatedScore)
-        try container.encode(scoreAmplifier, forKey: .scoreAmplifier)
-        try container.encode(targetDenomination, forKey: .targetDenomination)
-        try container.encode(isTerminated, forKey: .isTerminated)
-        try container.encode(objectiveAchieved, forKey: .objectiveAchieved)
+        try container.encode(stateContainer.points, forKey: .accumulatedScore)
+        try container.encode(stateContainer.multiplier, forKey: .scoreAmplifier)
+        try container.encode(stateContainer.target, forKey: .targetDenomination)
+        try container.encode(stateContainer.finished, forKey: .isTerminated)
+        try container.encode(stateContainer.won, forKey: .objectiveAchieved)
     }
 
     convenience init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+
         let mode = try container.decode(PorcelainGameMode.self, forKey: .playMode)
         let target = try container.decode(Int.self, forKey: .targetDenomination)
         self.init(playMode: mode, targetLevel: target)
 
-        self.activeTiles = try container.decode([JasperTilePiece].self, forKey: .activeTiles)
-        self.accumulatedScore = try container.decode(Int.self, forKey: .accumulatedScore)
-        self.scoreAmplifier = try container.decode(Double.self, forKey: .scoreAmplifier)
-        self.isTerminated = try container.decode(Bool.self, forKey: .isTerminated)
-        self.objectiveAchieved = try container.decode(Bool.self, forKey: .objectiveAchieved)
+        let decodedTiles = try container.decode([JasperTilePiece].self, forKey: .activeTiles)
+        let decodedPoints = try container.decode(Int.self, forKey: .accumulatedScore)
+        let decodedMultiplier = try container.decode(Double.self, forKey: .scoreAmplifier)
+        let decodedFinished = try container.decode(Bool.self, forKey: .isTerminated)
+        let decodedWon = try container.decode(Bool.self, forKey: .objectiveAchieved)
+
+        self.stateContainer = BoardStateContainer(
+            tiles: decodedTiles,
+            points: decodedPoints,
+            multiplier: decodedMultiplier,
+            target: target,
+            finished: decodedFinished,
+            won: decodedWon
+        )
     }
 }

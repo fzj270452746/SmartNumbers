@@ -8,51 +8,62 @@
 import UIKit
 
 /// Custom view representing a single Mahjong tile
-class VelvetTileView: UIView {
+final class VelvetTileView: UIView {
+
+    // MARK: - View Components Container
+
+    private struct ViewComponents {
+        let artwork: UIImageView
+        let backdrop: UIView
+        let luminousEdge: CAGradientLayer
+    }
 
     // MARK: - Properties
 
-    /// The tile data this view represents
     private(set) var tileData: JasperTilePiece?
+    private var components: ViewComponents!
 
     /// The image view displaying the tile artwork
-    private let artworkImageView: UIImageView = {
-        let imageView = UIImageView()
-        imageView.contentMode = .scaleAspectFit
-        imageView.translatesAutoresizingMaskIntoConstraints = false
-        return imageView
-    }()
+    private var artworkImageView: UIImageView { components.artwork }
 
     /// Background layer for the tile
-    private let ceramicBackdrop: UIView = {
-        let view = UIView()
-        view.backgroundColor = CeramicPalette.tileCream
-        view.translatesAutoresizingMaskIntoConstraints = false
-        return view
-    }()
+    private var ceramicBackdrop: UIView { components.backdrop }
 
     /// Highlight layer for 3D effect
-    private let luminousEdge: CAGradientLayer = {
-        let layer = CAGradientLayer()
-        layer.colors = [
-            UIColor.white.withAlphaComponent(0.4).cgColor,
-            UIColor.clear.cgColor
-        ]
-        layer.startPoint = CGPoint(x: 0, y: 0)
-        layer.endPoint = CGPoint(x: 1, y: 1)
-        return layer
-    }()
+    private var luminousEdge: CAGradientLayer { components.luminousEdge }
 
     // MARK: - Initialization
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        initializeComponents()
         assembleSubviews()
     }
 
     required init?(coder: NSCoder) {
         super.init(coder: coder)
+        initializeComponents()
         assembleSubviews()
+    }
+
+    private func initializeComponents() {
+        let artwork = UIImageView()
+        artwork.contentMode = .scaleAspectFit
+        artwork.translatesAutoresizingMaskIntoConstraints = false
+
+        let backdrop = UIView()
+        backdrop.backgroundColor = CeramicPalette.tileCream
+        backdrop.translatesAutoresizingMaskIntoConstraints = false
+
+        let edge = CAGradientLayer()
+        edge.colors = [
+            UIColor.white.withAlphaComponent(0.4).cgColor,
+            UIColor.clear.cgColor
+        ]
+        edge.startPoint = CGPoint(x: 0, y: 0)
+        edge.endPoint = CGPoint(x: 1, y: 1)
+
+        components = ViewComponents(artwork: artwork, backdrop: backdrop, luminousEdge: edge)
     }
 
     // MARK: - Setup
@@ -63,29 +74,32 @@ class VelvetTileView: UIView {
         addSubview(ceramicBackdrop)
         ceramicBackdrop.addSubview(artworkImageView)
 
+        let inset: CGFloat = 4
+
         NSLayoutConstraint.activate([
             ceramicBackdrop.topAnchor.constraint(equalTo: topAnchor),
             ceramicBackdrop.leadingAnchor.constraint(equalTo: leadingAnchor),
             ceramicBackdrop.trailingAnchor.constraint(equalTo: trailingAnchor),
             ceramicBackdrop.bottomAnchor.constraint(equalTo: bottomAnchor),
 
-            artworkImageView.topAnchor.constraint(equalTo: ceramicBackdrop.topAnchor, constant: 4),
-            artworkImageView.leadingAnchor.constraint(equalTo: ceramicBackdrop.leadingAnchor, constant: 4),
-            artworkImageView.trailingAnchor.constraint(equalTo: ceramicBackdrop.trailingAnchor, constant: -4),
-            artworkImageView.bottomAnchor.constraint(equalTo: ceramicBackdrop.bottomAnchor, constant: -4)
+            artworkImageView.topAnchor.constraint(equalTo: ceramicBackdrop.topAnchor, constant: inset),
+            artworkImageView.leadingAnchor.constraint(equalTo: ceramicBackdrop.leadingAnchor, constant: inset),
+            artworkImageView.trailingAnchor.constraint(equalTo: ceramicBackdrop.trailingAnchor, constant: -inset),
+            artworkImageView.bottomAnchor.constraint(equalTo: ceramicBackdrop.bottomAnchor, constant: -inset)
         ])
 
         applyTileAppearance()
     }
 
     private func applyTileAppearance() {
-        ceramicBackdrop.layer.cornerRadius = MosaicConstants.LayoutMetrics.tileCornerRadius
+        let cornerRadius = MosaicConstants.LayoutMetrics.tileCornerRadius
+
+        ceramicBackdrop.layer.cornerRadius = cornerRadius
         ceramicBackdrop.layer.borderWidth = 1
         ceramicBackdrop.layer.borderColor = CeramicPalette.tileHighlight.cgColor
-
-        // Apply shadow
-        VelvetShadow.tileShadow.applyTo(layer: ceramicBackdrop.layer)
         ceramicBackdrop.layer.masksToBounds = false
+
+        VelvetShadow.tileShadow.applyTo(layer: ceramicBackdrop.layer)
     }
 
     override func layoutSubviews() {
@@ -98,19 +112,15 @@ class VelvetTileView: UIView {
 
     /// Configure the view with tile data
     func configurate(with tile: JasperTilePiece) {
-        self.tileData = tile
+        tileData = tile
 
-        // Load the tile image
         artworkImageView.image = UIImage(named: tile.artworkIdentifier)
 
-        // Apply tint based on tile value
         let tintColor = CeramicPalette.chromaticTint(forLevel: tile.denomination)
         ceramicBackdrop.backgroundColor = tintColor
 
-        // Animate if recently merged
-        if tile.recentlyFused {
-            performMergeAnimation()
-        }
+        guard tile.recentlyFused else { return }
+        performMergeAnimation()
     }
 
     /// Clear the tile view
@@ -133,59 +143,51 @@ class VelvetTileView: UIView {
         transform = CGAffineTransform(scaleX: 0.1, y: 0.1)
         alpha = 0
 
+        let timing = MosaicConstants.AnimationDurations.tileSpawnSpeed
+
         UIView.animate(
-            withDuration: MosaicConstants.AnimationDurations.tileSpawnSpeed,
+            withDuration: timing,
             delay: 0,
             usingSpringWithDamping: 0.6,
             initialSpringVelocity: 0.5,
-            options: .curveEaseOut,
-            animations: {
-                self.transform = .identity
-                self.alpha = 1
-            },
-            completion: nil
-        )
+            options: .curveEaseOut
+        ) {
+            self.transform = .identity
+            self.alpha = 1
+        }
     }
 
     /// Animation when tiles merge
     func performMergeAnimation() {
-        UIView.animate(
-            withDuration: MosaicConstants.AnimationDurations.tilePopScale,
-            animations: {
-                self.transform = CGAffineTransform(scaleX: 1.15, y: 1.15)
-            },
-            completion: { _ in
-                UIView.animate(
-                    withDuration: MosaicConstants.AnimationDurations.tilePopScale,
-                    animations: {
-                        self.transform = .identity
-                    }
-                )
+        let timing = MosaicConstants.AnimationDurations.tilePopScale
+        let scaleFactor: CGFloat = 1.15
+
+        UIView.animate(withDuration: timing) {
+            self.transform = CGAffineTransform(scaleX: scaleFactor, y: scaleFactor)
+        } completion: { _ in
+            UIView.animate(withDuration: timing) {
+                self.transform = .identity
             }
-        )
+        }
     }
 
     /// Animation when tile is eliminated (two char_16)
     func performEliminationAnimation(completion: @escaping () -> Void) {
-        UIView.animate(
-            withDuration: MosaicConstants.AnimationDurations.tileMergeSpeed,
-            animations: {
-                self.transform = CGAffineTransform(scaleX: 1.3, y: 1.3)
-                self.alpha = 0.5
-            },
-            completion: { _ in
-                UIView.animate(
-                    withDuration: MosaicConstants.AnimationDurations.tileMergeSpeed,
-                    animations: {
-                        self.transform = CGAffineTransform(scaleX: 0.1, y: 0.1)
-                        self.alpha = 0
-                    },
-                    completion: { _ in
-                        completion()
-                    }
-                )
+        let timing = MosaicConstants.AnimationDurations.tileMergeSpeed
+        let expandScale: CGFloat = 1.3
+        let shrinkScale: CGFloat = 0.1
+
+        UIView.animate(withDuration: timing) {
+            self.transform = CGAffineTransform(scaleX: expandScale, y: expandScale)
+            self.alpha = 0.5
+        } completion: { _ in
+            UIView.animate(withDuration: timing) {
+                self.transform = CGAffineTransform(scaleX: shrinkScale, y: shrinkScale)
+                self.alpha = 0
+            } completion: { _ in
+                completion()
             }
-        )
+        }
     }
 
     // MARK: - Movement
@@ -195,13 +197,11 @@ class VelvetTileView: UIView {
         UIView.animate(
             withDuration: duration,
             delay: 0,
-            options: .curveEaseInOut,
-            animations: {
-                self.center = point
-            },
-            completion: { _ in
-                completion?()
-            }
-        )
+            options: .curveEaseInOut
+        ) {
+            self.center = point
+        } completion: { _ in
+            completion?()
+        }
     }
 }

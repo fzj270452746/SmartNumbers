@@ -1,361 +1,535 @@
+//
+//  SapphireInstructionsViewController.swift
+//  SmartNumbers
+//
+//  Game instructions screen
+//
 
 import UIKit
 
 /// Game instructions screen
 class SapphireInstructionsViewController: UIViewController {
 
+    // MARK: - Visual Ambience Container
+
+    private struct AmbientVisuals {
+        var gradientBackdrop: CAGradientLayer?
+        var driftingMotes: [UIView]
+    }
+
+    // MARK: - Interface Elements Container
+
+    private struct InterfaceElements {
+        let headerGlassPane: UIVisualEffectView
+        let headerRegion: UIView
+        let retreatTrigger: ModernCloseButton
+        let screenCaption: UILabel
+        let guideEmblem: UIImageView
+        let scrollRegion: UIScrollView
+        let contentArrangement: UIStackView
+    }
+
     // MARK: - Properties
 
-    private var ambientGradient: CAGradientLayer?
+    private var ambience: AmbientVisuals
+    private var elements: InterfaceElements!
 
-    /// Header container
-    private let headerContainer: UIView = {
-        let view = UIView()
-        view.translatesAutoresizingMaskIntoConstraints = false
-        return view
-    }()
+    // MARK: - Computed Accessors
 
-    /// Back button
-    private let retreatButton: OrbitalIconButton = {
-        let button = OrbitalIconButton(iconName: "xmark", backdropColor: CeramicPalette.rosewoodBrown)
-        button.translatesAutoresizingMaskIntoConstraints = false
-        return button
-    }()
+    private var backgroundGradient: CAGradientLayer? {
+        get { ambience.gradientBackdrop }
+        set { ambience.gradientBackdrop = newValue }
+    }
 
-    /// Title label
-    private let screenTitleLabel: UILabel = {
-        let label = UILabel()
-        label.text = "How to Play"
-        label.font = UIFont.systemFont(
-            ofSize: MosaicConstants.adaptiveFontSize(base: 24),
-            weight: .bold
-        )
-        label.textColor = CeramicPalette.silkWhite
-        label.textAlignment = .center
-        label.translatesAutoresizingMaskIntoConstraints = false
-        return label
-    }()
+    private var floatingParticleViews: [UIView] {
+        get { ambience.driftingMotes }
+        set { ambience.driftingMotes = newValue }
+    }
 
-    /// Scroll view for content
-    private let scrollContainer: UIScrollView = {
-        let scrollView = UIScrollView()
-        scrollView.showsVerticalScrollIndicator = false
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
-        return scrollView
-    }()
+    // MARK: - Initialization
 
-    /// Content stack view
-    private let contentStack: UIStackView = {
-        let stack = UIStackView()
-        stack.axis = .vertical
-        stack.spacing = 20
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        return stack
-    }()
+    override init(nibName nibNameOrNil: String?, bundle nibBundleOrNil: Bundle?) {
+        self.ambience = AmbientVisuals(gradientBackdrop: nil, driftingMotes: [])
+        super.init(nibName: nibNameOrNil, bundle: nibBundleOrNil)
+    }
+
+    required init?(coder: NSCoder) {
+        self.ambience = AmbientVisuals(gradientBackdrop: nil, driftingMotes: [])
+        super.init(coder: coder)
+    }
 
     // MARK: - Lifecycle
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        constructInterface()
-        populateInstructions()
+        fabricateInterfaceElements()
+        populateInstructionContent()
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        ambientGradient?.frame = view.bounds
+        backgroundGradient?.frame = view.bounds
     }
 
-    // MARK: - Interface Construction
-
-    private func constructInterface() {
-        applyBackgroundGradient()
-        arrangeComponents()
-        attachEventHandlers()
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        activateParticleMotion()
     }
 
-    private func applyBackgroundGradient() {
-        let gradient = CAGradientLayer()
-        gradient.colors = [
-            CeramicPalette.bambooForestStart.cgColor,
-            CeramicPalette.bambooForestEnd.cgColor
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        suspendParticleMotion()
+    }
+
+    // MARK: - Interface Fabrication
+
+    private func fabricateInterfaceElements() {
+        elements = InterfaceElements(
+            headerGlassPane: assembleHeaderGlassPane(),
+            headerRegion: assembleHeaderRegion(),
+            retreatTrigger: assembleRetreatTrigger(),
+            screenCaption: assembleScreenCaption(),
+            guideEmblem: assembleGuideEmblem(),
+            scrollRegion: assembleScrollRegion(),
+            contentArrangement: assembleContentArrangement()
+        )
+
+        establishBackgroundAmbience()
+        disperseFloatingMotes()
+        arrangeInterfaceHierarchy()
+        wireInteractionHandlers()
+        applyGlassmorphicStyling()
+    }
+
+    private func assembleHeaderGlassPane() -> UIVisualEffectView {
+        let blurStyle = UIBlurEffect(style: .dark)
+        let glassPane = UIVisualEffectView(effect: blurStyle)
+        glassPane.layer.cornerRadius = 20
+        glassPane.clipsToBounds = true
+        glassPane.translatesAutoresizingMaskIntoConstraints = false
+        return glassPane
+    }
+
+    private func assembleHeaderRegion() -> UIView {
+        let region = UIView()
+        region.translatesAutoresizingMaskIntoConstraints = false
+        return region
+    }
+
+    private func assembleRetreatTrigger() -> ModernCloseButton {
+        let trigger = ModernCloseButton()
+        trigger.translatesAutoresizingMaskIntoConstraints = false
+        return trigger
+    }
+
+    private func assembleScreenCaption() -> UILabel {
+        let caption = UILabel()
+        caption.text = "HOW TO PLAY"
+        caption.font = UIFont.systemFont(
+            ofSize: MosaicConstants.adaptiveFontSize(base: 20),
+            weight: .bold
+        )
+        caption.textColor = CeramicPalette.silkWhite
+        caption.textAlignment = .center
+        caption.translatesAutoresizingMaskIntoConstraints = false
+        return caption
+    }
+
+    private func assembleGuideEmblem() -> UIImageView {
+        let emblem = UIImageView()
+        if #available(iOS 13.0, *) {
+            let symbolConfig = UIImage.SymbolConfiguration(pointSize: 16, weight: .bold)
+            emblem.image = UIImage(systemName: "book.fill", withConfiguration: symbolConfig)
+        }
+        emblem.tintColor = CeramicPalette.neonCyan
+        emblem.contentMode = .scaleAspectFit
+        emblem.translatesAutoresizingMaskIntoConstraints = false
+        return emblem
+    }
+
+    private func assembleScrollRegion() -> UIScrollView {
+        let region = UIScrollView()
+        region.showsVerticalScrollIndicator = false
+        region.translatesAutoresizingMaskIntoConstraints = false
+        return region
+    }
+
+    private func assembleContentArrangement() -> UIStackView {
+        let arrangement = UIStackView()
+        arrangement.axis = .vertical
+        arrangement.spacing = 16
+        arrangement.translatesAutoresizingMaskIntoConstraints = false
+        return arrangement
+    }
+
+    // MARK: - Background Ambience
+
+    private func establishBackgroundAmbience() {
+        let gradientOverlay = CAGradientLayer()
+        gradientOverlay.colors = [
+            CeramicPalette.midnightStart.cgColor,
+            CeramicPalette.midnightMiddle.cgColor,
+            CeramicPalette.midnightEnd.cgColor
         ]
-        gradient.startPoint = CGPoint(x: 0, y: 0)
-        gradient.endPoint = CGPoint(x: 1, y: 1)
-        gradient.frame = view.bounds
+        gradientOverlay.locations = [0.0, 0.5, 1.0]
+        gradientOverlay.startPoint = CGPoint(x: 0.5, y: 0)
+        gradientOverlay.endPoint = CGPoint(x: 0.5, y: 1)
+        gradientOverlay.frame = view.bounds
 
-        view.layer.insertSublayer(gradient, at: 0)
-        ambientGradient = gradient
+        view.layer.insertSublayer(gradientOverlay, at: 0)
+        backgroundGradient = gradientOverlay
     }
 
-    private func arrangeComponents() {
-        view.addSubview(headerContainer)
-        headerContainer.addSubview(retreatButton)
-        headerContainer.addSubview(screenTitleLabel)
+    private func disperseFloatingMotes() {
+        let moteQuantity = 8
 
-        view.addSubview(scrollContainer)
-        scrollContainer.addSubview(contentStack)
+        (0..<moteQuantity).forEach { _ in
+            let mote = UIView()
+            let diameter = CGFloat.random(in: 2...5)
+            mote.frame = CGRect(origin: .zero, size: CGSize(width: diameter, height: diameter))
+            mote.backgroundColor = CeramicPalette.neonCyan.withAlphaComponent(CGFloat.random(in: 0.1...0.2))
+            mote.layer.cornerRadius = diameter / 2
+            mote.center = CGPoint(
+                x: CGFloat.random(in: 0...view.bounds.width),
+                y: CGFloat.random(in: 0...view.bounds.height)
+            )
+            view.addSubview(mote)
+            floatingParticleViews.append(mote)
+        }
+    }
 
+    private func activateParticleMotion() {
+        floatingParticleViews.forEach { mote in
+            let oscillationPeriod = Double.random(in: 5...10)
+            let startDelay = Double.random(in: 0...3)
+            let verticalDrift = CGFloat.random(in: (-80)...(-40))
+
+            UIView.animate(
+                withDuration: oscillationPeriod,
+                delay: startDelay,
+                options: [.repeat, .curveLinear],
+                animations: {
+                    mote.transform = CGAffineTransform(translationX: 0, y: verticalDrift)
+                    mote.alpha = 0
+                }
+            )
+        }
+    }
+
+    private func suspendParticleMotion() {
+        floatingParticleViews.forEach { $0.layer.removeAllAnimations() }
+    }
+
+    // MARK: - Layout Orchestration
+
+    private func arrangeInterfaceHierarchy() {
+        view.addSubview(elements.headerGlassPane)
+        view.addSubview(elements.headerRegion)
+        elements.headerRegion.addSubview(elements.retreatTrigger)
+        elements.headerRegion.addSubview(elements.screenCaption)
+        elements.headerRegion.addSubview(elements.guideEmblem)
+
+        view.addSubview(elements.scrollRegion)
+        elements.scrollRegion.addSubview(elements.contentArrangement)
+
+        applyLayoutConstraints()
+    }
+
+    private func applyLayoutConstraints() {
         NSLayoutConstraint.activate([
-            headerContainer.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 16),
-            headerContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
-            headerContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
-            headerContainer.heightAnchor.constraint(equalToConstant: 44),
+            elements.headerGlassPane.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            elements.headerGlassPane.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
+            elements.headerGlassPane.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
+            elements.headerGlassPane.heightAnchor.constraint(equalToConstant: 56),
 
-            retreatButton.leadingAnchor.constraint(equalTo: headerContainer.leadingAnchor),
-            retreatButton.centerYAnchor.constraint(equalTo: headerContainer.centerYAnchor),
-            retreatButton.widthAnchor.constraint(equalToConstant: 44),
-            retreatButton.heightAnchor.constraint(equalToConstant: 44),
+            elements.headerRegion.topAnchor.constraint(equalTo: elements.headerGlassPane.topAnchor),
+            elements.headerRegion.leadingAnchor.constraint(equalTo: elements.headerGlassPane.leadingAnchor),
+            elements.headerRegion.trailingAnchor.constraint(equalTo: elements.headerGlassPane.trailingAnchor),
+            elements.headerRegion.bottomAnchor.constraint(equalTo: elements.headerGlassPane.bottomAnchor),
 
-            screenTitleLabel.centerXAnchor.constraint(equalTo: headerContainer.centerXAnchor),
-            screenTitleLabel.centerYAnchor.constraint(equalTo: headerContainer.centerYAnchor),
+            elements.retreatTrigger.leadingAnchor.constraint(equalTo: elements.headerRegion.leadingAnchor, constant: 8),
+            elements.retreatTrigger.centerYAnchor.constraint(equalTo: elements.headerRegion.centerYAnchor),
+            elements.retreatTrigger.widthAnchor.constraint(equalToConstant: 40),
+            elements.retreatTrigger.heightAnchor.constraint(equalToConstant: 40),
 
-            scrollContainer.topAnchor.constraint(equalTo: headerContainer.bottomAnchor, constant: 20),
-            scrollContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            scrollContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scrollContainer.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            elements.guideEmblem.trailingAnchor.constraint(equalTo: elements.screenCaption.leadingAnchor, constant: -8),
+            elements.guideEmblem.centerYAnchor.constraint(equalTo: elements.headerRegion.centerYAnchor),
+            elements.guideEmblem.widthAnchor.constraint(equalToConstant: 20),
+            elements.guideEmblem.heightAnchor.constraint(equalToConstant: 20),
 
-            contentStack.topAnchor.constraint(equalTo: scrollContainer.topAnchor),
-            contentStack.leadingAnchor.constraint(equalTo: scrollContainer.leadingAnchor, constant: 20),
-            contentStack.trailingAnchor.constraint(equalTo: scrollContainer.trailingAnchor, constant: -20),
-            contentStack.bottomAnchor.constraint(equalTo: scrollContainer.bottomAnchor, constant: -40),
-            contentStack.widthAnchor.constraint(equalTo: scrollContainer.widthAnchor, constant: -40)
+            elements.screenCaption.centerXAnchor.constraint(equalTo: elements.headerRegion.centerXAnchor, constant: 12),
+            elements.screenCaption.centerYAnchor.constraint(equalTo: elements.headerRegion.centerYAnchor),
+
+            elements.scrollRegion.topAnchor.constraint(equalTo: elements.headerGlassPane.bottomAnchor, constant: 16),
+            elements.scrollRegion.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            elements.scrollRegion.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            elements.scrollRegion.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+
+            elements.contentArrangement.topAnchor.constraint(equalTo: elements.scrollRegion.topAnchor),
+            elements.contentArrangement.leadingAnchor.constraint(equalTo: elements.scrollRegion.leadingAnchor, constant: 20),
+            elements.contentArrangement.trailingAnchor.constraint(equalTo: elements.scrollRegion.trailingAnchor, constant: -20),
+            elements.contentArrangement.bottomAnchor.constraint(equalTo: elements.scrollRegion.bottomAnchor, constant: -40),
+            elements.contentArrangement.widthAnchor.constraint(equalTo: elements.scrollRegion.widthAnchor, constant: -40)
         ])
     }
 
-    private func attachEventHandlers() {
-        retreatButton.addTarget(self, action: #selector(retreatTapped), for: .touchUpInside)
+    private func applyGlassmorphicStyling() {
+        elements.headerGlassPane.layer.borderWidth = 1
+        elements.headerGlassPane.layer.borderColor = CeramicPalette.silkWhite.withAlphaComponent(0.1).cgColor
+    }
+
+    private func wireInteractionHandlers() {
+        elements.retreatTrigger.addTarget(self, action: #selector(retreatTriggerActivated), for: .touchUpInside)
     }
 
     // MARK: - Content Population
 
-    private func populateInstructions() {
-        // Basic gameplay section
-        let basicSection = createInstructionCard(
-            title: "Basic Gameplay",
-            content: """
+    private func populateInstructionContent() {
+        let fundamentalsPanel = fabricateInstructionPanel(
+            heading: "Basic Gameplay",
+            narrative: """
             • Swipe in any direction to move all tiles
             • Tiles with the same value merge when they collide
             • New tiles (1 Wan) appear after each move
             • Combine tiles to create higher values
             """,
-            iconName: "hand.draw.fill"
+            symbolName: "hand.draw.fill",
+            accentChroma: CeramicPalette.neonCyan
         )
-        contentStack.addArrangedSubview(basicSection)
+        elements.contentArrangement.addArrangedSubview(fundamentalsPanel)
 
-        // Tile progression section
-        let progressionSection = createTileProgressionCard()
-        contentStack.addArrangedSubview(progressionSection)
+        let progressionShowcase = fabricateTileProgressionShowcase()
+        elements.contentArrangement.addArrangedSubview(progressionShowcase)
 
-        // Target mode section
-        let targetSection = createInstructionCard(
-            title: "Target Mode",
-            content: """
+        let targetModePanel = fabricateInstructionPanel(
+            heading: "Target Mode",
+            narrative: """
             • 4×4 grid with 14 levels
             • Each level has a target tile to reach
             • Complete levels to unlock the next
             • Game ends when no moves remain
             """,
-            iconName: "target"
+            symbolName: "target",
+            accentChroma: CeramicPalette.jadeEmerald
         )
-        contentStack.addArrangedSubview(targetSection)
+        elements.contentArrangement.addArrangedSubview(targetModePanel)
 
-        // Endless mode section
-        let endlessSection = createInstructionCard(
-            title: "Endless Mode",
-            content: """
+        let endlessModePanel = fabricateInstructionPanel(
+            heading: "Endless Mode",
+            narrative: """
             • 5×5 grid for more space
             • Score points by merging tiles
             • Higher merges = more points
             • Eliminating two Dragons doubles your score!
             • Progress is saved automatically
             """,
-            iconName: "infinity"
+            symbolName: "infinity",
+            accentChroma: CeramicPalette.imperialGold
         )
-        contentStack.addArrangedSubview(endlessSection)
+        elements.contentArrangement.addArrangedSubview(endlessModePanel)
 
-        // Scoring section
-        let scoringSection = createInstructionCard(
-            title: "Scoring",
-            content: """
+        let scoringPanel = fabricateInstructionPanel(
+            heading: "Scoring",
+            narrative: """
             • 1 Wan + 1 Wan = 5 points
             • 2 Wan + 2 Wan = 10 points
             • Each level adds 5 points
             • Two Green Dragons = Score ×2!
             """,
-            iconName: "star.fill"
+            symbolName: "star.fill",
+            accentChroma: CeramicPalette.sunsetCoral
         )
-        contentStack.addArrangedSubview(scoringSection)
+        elements.contentArrangement.addArrangedSubview(scoringPanel)
 
-        // Tips section
-        let tipsSection = createInstructionCard(
-            title: "Tips & Strategies",
-            content: """
+        let strategiesPanel = fabricateInstructionPanel(
+            heading: "Tips & Strategies",
+            narrative: """
             • Keep your highest tile in a corner
             • Build a chain of descending values
             • Plan several moves ahead
             • Don't spread tiles randomly
             • Save merges for bigger combos
             """,
-            iconName: "lightbulb.fill"
+            symbolName: "lightbulb.fill",
+            accentChroma: CeramicPalette.auroraPurple
         )
-        contentStack.addArrangedSubview(tipsSection)
+        elements.contentArrangement.addArrangedSubview(strategiesPanel)
     }
 
-    private func createInstructionCard(title: String, content: String, iconName: String) -> UIView {
-        let card = UIView()
-        card.backgroundColor = CeramicPalette.parchmentBeige
-        card.layer.cornerRadius = MosaicConstants.LayoutMetrics.cardCornerRadius
-        card.translatesAutoresizingMaskIntoConstraints = false
+    private func fabricateInstructionPanel(heading: String, narrative: String, symbolName: String, accentChroma: UIColor) -> UIView {
+        let panel = UIView()
+        panel.layer.cornerRadius = 16
+        panel.translatesAutoresizingMaskIntoConstraints = false
 
-        VelvetShadow.cardShadow.applyTo(layer: card.layer)
+        let glassBackdrop = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
+        glassBackdrop.layer.cornerRadius = 16
+        glassBackdrop.clipsToBounds = true
+        glassBackdrop.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(glassBackdrop)
 
-        let iconContainer = UIView()
-        iconContainer.backgroundColor = CeramicPalette.jadeEmerald
-        iconContainer.layer.cornerRadius = 20
-        iconContainer.translatesAutoresizingMaskIntoConstraints = false
+        panel.layer.borderWidth = 1
+        panel.layer.borderColor = accentChroma.withAlphaComponent(0.3).cgColor
 
-        let iconImageView = UIImageView()
+        let symbolRegion = UIView()
+        symbolRegion.backgroundColor = accentChroma.withAlphaComponent(0.3)
+        symbolRegion.layer.cornerRadius = 18
+        symbolRegion.translatesAutoresizingMaskIntoConstraints = false
+
+        let symbolDisplay = UIImageView()
         if #available(iOS 13.0, *) {
-            iconImageView.image = UIImage(systemName: iconName)
+            symbolDisplay.image = UIImage(systemName: symbolName)
         }
-        iconImageView.tintColor = CeramicPalette.silkWhite
-        iconImageView.contentMode = .scaleAspectFit
-        iconImageView.translatesAutoresizingMaskIntoConstraints = false
+        symbolDisplay.tintColor = accentChroma
+        symbolDisplay.contentMode = .scaleAspectFit
+        symbolDisplay.translatesAutoresizingMaskIntoConstraints = false
 
-        let titleLabel = UILabel()
-        titleLabel.text = title
-        titleLabel.font = UIFont.systemFont(
+        let headingCaption = UILabel()
+        headingCaption.text = heading
+        headingCaption.font = UIFont.systemFont(
             ofSize: MosaicConstants.adaptiveFontSize(base: 18),
             weight: .bold
         )
-        titleLabel.textColor = CeramicPalette.inkBlack
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        headingCaption.textColor = CeramicPalette.silkWhite
+        headingCaption.translatesAutoresizingMaskIntoConstraints = false
 
-        let contentLabel = UILabel()
-        contentLabel.text = content
-        contentLabel.font = UIFont.systemFont(
+        let narrativeCaption = UILabel()
+        narrativeCaption.text = narrative
+        narrativeCaption.font = UIFont.systemFont(
             ofSize: MosaicConstants.adaptiveFontSize(base: 14),
             weight: .regular
         )
-        contentLabel.textColor = CeramicPalette.sageGray
-        contentLabel.numberOfLines = 0
-        contentLabel.translatesAutoresizingMaskIntoConstraints = false
+        narrativeCaption.textColor = CeramicPalette.silkWhite.withAlphaComponent(0.7)
+        narrativeCaption.numberOfLines = 0
+        narrativeCaption.translatesAutoresizingMaskIntoConstraints = false
 
-        card.addSubview(iconContainer)
-        iconContainer.addSubview(iconImageView)
-        card.addSubview(titleLabel)
-        card.addSubview(contentLabel)
+        panel.addSubview(symbolRegion)
+        symbolRegion.addSubview(symbolDisplay)
+        panel.addSubview(headingCaption)
+        panel.addSubview(narrativeCaption)
 
         NSLayoutConstraint.activate([
-            iconContainer.topAnchor.constraint(equalTo: card.topAnchor, constant: 16),
-            iconContainer.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
-            iconContainer.widthAnchor.constraint(equalToConstant: 40),
-            iconContainer.heightAnchor.constraint(equalToConstant: 40),
+            glassBackdrop.topAnchor.constraint(equalTo: panel.topAnchor),
+            glassBackdrop.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
+            glassBackdrop.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
+            glassBackdrop.bottomAnchor.constraint(equalTo: panel.bottomAnchor),
 
-            iconImageView.centerXAnchor.constraint(equalTo: iconContainer.centerXAnchor),
-            iconImageView.centerYAnchor.constraint(equalTo: iconContainer.centerYAnchor),
-            iconImageView.widthAnchor.constraint(equalToConstant: 22),
-            iconImageView.heightAnchor.constraint(equalToConstant: 22),
+            symbolRegion.topAnchor.constraint(equalTo: panel.topAnchor, constant: 16),
+            symbolRegion.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 16),
+            symbolRegion.widthAnchor.constraint(equalToConstant: 36),
+            symbolRegion.heightAnchor.constraint(equalToConstant: 36),
 
-            titleLabel.centerYAnchor.constraint(equalTo: iconContainer.centerYAnchor),
-            titleLabel.leadingAnchor.constraint(equalTo: iconContainer.trailingAnchor, constant: 12),
-            titleLabel.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16),
+            symbolDisplay.centerXAnchor.constraint(equalTo: symbolRegion.centerXAnchor),
+            symbolDisplay.centerYAnchor.constraint(equalTo: symbolRegion.centerYAnchor),
+            symbolDisplay.widthAnchor.constraint(equalToConstant: 18),
+            symbolDisplay.heightAnchor.constraint(equalToConstant: 18),
 
-            contentLabel.topAnchor.constraint(equalTo: iconContainer.bottomAnchor, constant: 12),
-            contentLabel.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
-            contentLabel.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16),
-            contentLabel.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -16)
+            headingCaption.centerYAnchor.constraint(equalTo: symbolRegion.centerYAnchor),
+            headingCaption.leadingAnchor.constraint(equalTo: symbolRegion.trailingAnchor, constant: 12),
+            headingCaption.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -16),
+
+            narrativeCaption.topAnchor.constraint(equalTo: symbolRegion.bottomAnchor, constant: 12),
+            narrativeCaption.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 16),
+            narrativeCaption.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -16),
+            narrativeCaption.bottomAnchor.constraint(equalTo: panel.bottomAnchor, constant: -16)
         ])
 
-        return card
+        return panel
     }
 
-    private func createTileProgressionCard() -> UIView {
-        let card = UIView()
-        card.backgroundColor = CeramicPalette.parchmentBeige
-        card.layer.cornerRadius = MosaicConstants.LayoutMetrics.cardCornerRadius
-        card.translatesAutoresizingMaskIntoConstraints = false
+    private func fabricateTileProgressionShowcase() -> UIView {
+        let showcase = UIView()
+        showcase.layer.cornerRadius = 16
+        showcase.translatesAutoresizingMaskIntoConstraints = false
 
-        VelvetShadow.cardShadow.applyTo(layer: card.layer)
+        let glassBackdrop = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
+        glassBackdrop.layer.cornerRadius = 16
+        glassBackdrop.clipsToBounds = true
+        glassBackdrop.translatesAutoresizingMaskIntoConstraints = false
+        showcase.addSubview(glassBackdrop)
 
-        let titleLabel = UILabel()
-        titleLabel.text = "Tile Progression"
-        titleLabel.font = UIFont.systemFont(
+        showcase.layer.borderWidth = 1
+        showcase.layer.borderColor = CeramicPalette.silkWhite.withAlphaComponent(0.1).cgColor
+
+        let headingCaption = UILabel()
+        headingCaption.text = "Tile Progression"
+        headingCaption.font = UIFont.systemFont(
             ofSize: MosaicConstants.adaptiveFontSize(base: 18),
             weight: .bold
         )
-        titleLabel.textColor = CeramicPalette.inkBlack
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        headingCaption.textColor = CeramicPalette.silkWhite
+        headingCaption.translatesAutoresizingMaskIntoConstraints = false
 
-        let descLabel = UILabel()
-        descLabel.text = "Merge tiles to progress through:"
-        descLabel.font = UIFont.systemFont(
+        let descriptionCaption = UILabel()
+        descriptionCaption.text = "Merge tiles to progress through:"
+        descriptionCaption.font = UIFont.systemFont(
             ofSize: MosaicConstants.adaptiveFontSize(base: 14),
             weight: .regular
         )
-        descLabel.textColor = CeramicPalette.sageGray
-        descLabel.translatesAutoresizingMaskIntoConstraints = false
+        descriptionCaption.textColor = CeramicPalette.silkWhite.withAlphaComponent(0.7)
+        descriptionCaption.translatesAutoresizingMaskIntoConstraints = false
 
-        // Create tile showcase
-        let tileShowcase = UIStackView()
-        tileShowcase.axis = .horizontal
-        tileShowcase.spacing = 8
-        tileShowcase.distribution = .equalSpacing
-        tileShowcase.translatesAutoresizingMaskIntoConstraints = false
+        let tileGallery = UIStackView()
+        tileGallery.axis = .horizontal
+        tileGallery.spacing = 8
+        tileGallery.distribution = .equalSpacing
+        tileGallery.translatesAutoresizingMaskIntoConstraints = false
 
-        // Show sample progression tiles
-        let sampleTiles = [1, 3, 5, 9, 14, 16]
-        for tileValue in sampleTiles {
-            let tileImage = UIImageView()
-            tileImage.image = UIImage(named: MosaicConstants.tileAssetName(forValue: tileValue))
-            tileImage.contentMode = .scaleAspectFit
-            tileImage.translatesAutoresizingMaskIntoConstraints = false
+        let showcaseTileValues = [1, 3, 5, 9, 14, 16]
+        showcaseTileValues.forEach { tileValue in
+            let tileArtwork = UIImageView()
+            tileArtwork.image = UIImage(named: MosaicConstants.tileAssetName(forValue: tileValue))
+            tileArtwork.contentMode = .scaleAspectFit
+            tileArtwork.translatesAutoresizingMaskIntoConstraints = false
 
-            tileImage.widthAnchor.constraint(equalToConstant: 40).isActive = true
-            tileImage.heightAnchor.constraint(equalToConstant: 55).isActive = true
+            tileArtwork.widthAnchor.constraint(equalToConstant: 36).isActive = true
+            tileArtwork.heightAnchor.constraint(equalToConstant: 48).isActive = true
 
-            tileShowcase.addArrangedSubview(tileImage)
+            tileGallery.addArrangedSubview(tileArtwork)
         }
 
-        let noteLabel = UILabel()
-        noteLabel.text = "1-9 Wan → East, South, West, North → Red, White, Green Dragon"
-        noteLabel.font = UIFont.systemFont(
+        let annotationCaption = UILabel()
+        annotationCaption.text = "1-9 Wan → East, South, West, North → Red, White, Green Dragon"
+        annotationCaption.font = UIFont.systemFont(
             ofSize: MosaicConstants.adaptiveFontSize(base: 12),
             weight: .medium
         )
-        noteLabel.textColor = CeramicPalette.jadeEmerald
-        noteLabel.textAlignment = .center
-        noteLabel.numberOfLines = 0
-        noteLabel.translatesAutoresizingMaskIntoConstraints = false
+        annotationCaption.textColor = CeramicPalette.neonCyan.withAlphaComponent(0.8)
+        annotationCaption.textAlignment = .center
+        annotationCaption.numberOfLines = 0
+        annotationCaption.translatesAutoresizingMaskIntoConstraints = false
 
-        card.addSubview(titleLabel)
-        card.addSubview(descLabel)
-        card.addSubview(tileShowcase)
-        card.addSubview(noteLabel)
+        showcase.addSubview(headingCaption)
+        showcase.addSubview(descriptionCaption)
+        showcase.addSubview(tileGallery)
+        showcase.addSubview(annotationCaption)
 
         NSLayoutConstraint.activate([
-            titleLabel.topAnchor.constraint(equalTo: card.topAnchor, constant: 16),
-            titleLabel.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
+            glassBackdrop.topAnchor.constraint(equalTo: showcase.topAnchor),
+            glassBackdrop.leadingAnchor.constraint(equalTo: showcase.leadingAnchor),
+            glassBackdrop.trailingAnchor.constraint(equalTo: showcase.trailingAnchor),
+            glassBackdrop.bottomAnchor.constraint(equalTo: showcase.bottomAnchor),
 
-            descLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 8),
-            descLabel.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
+            headingCaption.topAnchor.constraint(equalTo: showcase.topAnchor, constant: 16),
+            headingCaption.leadingAnchor.constraint(equalTo: showcase.leadingAnchor, constant: 16),
 
-            tileShowcase.topAnchor.constraint(equalTo: descLabel.bottomAnchor, constant: 16),
-            tileShowcase.centerXAnchor.constraint(equalTo: card.centerXAnchor),
+            descriptionCaption.topAnchor.constraint(equalTo: headingCaption.bottomAnchor, constant: 8),
+            descriptionCaption.leadingAnchor.constraint(equalTo: showcase.leadingAnchor, constant: 16),
 
-            noteLabel.topAnchor.constraint(equalTo: tileShowcase.bottomAnchor, constant: 12),
-            noteLabel.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
-            noteLabel.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16),
-            noteLabel.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -16)
+            tileGallery.topAnchor.constraint(equalTo: descriptionCaption.bottomAnchor, constant: 16),
+            tileGallery.centerXAnchor.constraint(equalTo: showcase.centerXAnchor),
+
+            annotationCaption.topAnchor.constraint(equalTo: tileGallery.bottomAnchor, constant: 12),
+            annotationCaption.leadingAnchor.constraint(equalTo: showcase.leadingAnchor, constant: 16),
+            annotationCaption.trailingAnchor.constraint(equalTo: showcase.trailingAnchor, constant: -16),
+            annotationCaption.bottomAnchor.constraint(equalTo: showcase.bottomAnchor, constant: -16)
         ])
 
-        return card
+        return showcase
     }
 
-    // MARK: - Actions
+    // MARK: - Interaction Handlers
 
-    @objc private func retreatTapped() {
+    @objc private func retreatTriggerActivated() {
         dismiss(animated: true)
     }
 }

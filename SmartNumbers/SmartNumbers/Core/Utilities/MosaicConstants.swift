@@ -10,94 +10,132 @@ import UIKit
 /// Global constants for the Mahjong Number game
 struct MosaicConstants {
 
+    // MARK: - Configuration Bundles
+
+    private struct GridConfig {
+        static let targetSize = 4
+        static let endlessSize = 5
+        static let levels = 14
+        static let maxTile = 16
+        static let minTile = 1
+    }
+
+    private struct ScoreConfig {
+        static let baseMultiplier = 5
+        static let bonusMultiplier = 2.0
+    }
+
     // MARK: - Grid Configuration
 
     /// Grid size for Target Mode
-    static let targetModeGridSize = 4
+    static var targetModeGridSize: Int { GridConfig.targetSize }
 
     /// Grid size for Endless Mode
-    static let endlessModeGridSize = 5
+    static var endlessModeGridSize: Int { GridConfig.endlessSize }
 
     /// Total number of levels in Target Mode
-    static let totalLevelCount = 14
+    static var totalLevelCount: Int { GridConfig.levels }
 
     /// Maximum tile value (char_16)
-    static let maximumTileValue = 16
+    static var maximumTileValue: Int { GridConfig.maxTile }
 
     /// Minimum tile value (char_1)
-    static let minimumTileValue = 1
+    static var minimumTileValue: Int { GridConfig.minTile }
 
-    // MARK: - Scoring
+    /// Score per merge level
+    static var scorePerMergeLevel: Int { ScoreConfig.baseMultiplier }
 
-    /// Base score multiplier for combining tiles
-    static let scoringBaseMultiplier = 5
+    /// Elimination bonus multiplier
+    static var eliminationBonusMultiplier: Double { ScoreConfig.bonusMultiplier }
 
-    /// Score multiplier when two char_16 tiles are eliminated
-    static let eliminationBonusMultiplier = 2.0
+    /// Undo history limit
+    static var undoHistoryLimit: Int { 10 }
+
+    // MARK: - Score Calculation
 
     /// Calculate score for combining tiles at a given level
     static func calculateMergeScore(forLevel level: Int) -> Int {
-        return level * scoringBaseMultiplier
+        level * ScoreConfig.baseMultiplier
     }
 
     // MARK: - Animation Durations
 
     struct AnimationDurations {
-        static let tileMoveSpeed: TimeInterval = 0.15
-        static let tileMergeSpeed: TimeInterval = 0.12
-        static let tileSpawnSpeed: TimeInterval = 0.18
-        static let tilePopScale: TimeInterval = 0.10
-        static let screenTransition: TimeInterval = 0.35
-        static let popupAppear: TimeInterval = 0.28
-        static let buttonPress: TimeInterval = 0.08
+        private static let timingConfig: [String: TimeInterval] = [
+            "move": 0.15,
+            "merge": 0.12,
+            "spawn": 0.18,
+            "pop": 0.10,
+            "transition": 0.35,
+            "popup": 0.28,
+            "button": 0.08
+        ]
+
+        static var tileMoveSpeed: TimeInterval { timingConfig["move"]! }
+        static var tileMergeSpeed: TimeInterval { timingConfig["merge"]! }
+        static var tileSpawnSpeed: TimeInterval { timingConfig["spawn"]! }
+        static var tilePopScale: TimeInterval { timingConfig["pop"]! }
+        static var screenTransition: TimeInterval { timingConfig["transition"]! }
+        static var popupAppear: TimeInterval { timingConfig["popup"]! }
+        static var buttonPress: TimeInterval { timingConfig["button"]! }
     }
 
     // MARK: - Layout Constants
 
     struct LayoutMetrics {
-        static let tileCornerRadius: CGFloat = 8.0
-        static let boardCornerRadius: CGFloat = 12.0
-        static let buttonCornerRadius: CGFloat = 16.0
-        static let cardCornerRadius: CGFloat = 20.0
-        static let tileSpacing: CGFloat = 8.0
-        static let boardPadding: CGFloat = 12.0
-        static let standardMargin: CGFloat = 20.0
-        static let compactMargin: CGFloat = 12.0
+        private static let radiusValues: [String: CGFloat] = [
+            "tile": 8.0,
+            "board": 12.0,
+            "button": 16.0,
+            "card": 20.0
+        ]
+
+        private static let spacingValues: [String: CGFloat] = [
+            "tileGap": 8.0,
+            "boardPad": 12.0,
+            "standard": 20.0,
+            "compact": 12.0
+        ]
+
+        static var tileCornerRadius: CGFloat { radiusValues["tile"]! }
+        static var boardCornerRadius: CGFloat { radiusValues["board"]! }
+        static var buttonCornerRadius: CGFloat { radiusValues["button"]! }
+        static var cardCornerRadius: CGFloat { radiusValues["card"]! }
+        static var tileSpacing: CGFloat { spacingValues["tileGap"]! }
+        static var boardPadding: CGFloat { spacingValues["boardPad"]! }
+        static var standardMargin: CGFloat { spacingValues["standard"]! }
+        static var compactMargin: CGFloat { spacingValues["compact"]! }
     }
 
     // MARK: - User Defaults Keys
 
     struct PersistenceKeys {
-        static let unlockedLevelKey = "com.smartnumbers.unlockedLevel"
-        static let endlessHighScoresKey = "com.smartnumbers.endlessHighScores"
-        static let targetModeRecordsKey = "com.smartnumbers.targetRecords"
-        static let currentEndlessGameKey = "com.smartnumbers.currentEndlessGame"
-        static let feedbackHistoryKey = "com.smartnumbers.feedbackHistory"
-        static let soundEnabledKey = "com.smartnumbers.soundEnabled"
-        static let hapticEnabledKey = "com.smartnumbers.hapticEnabled"
+        private static let keyPrefix = "com.smartnumbers."
+
+        static var unlockedLevelKey: String { "\(keyPrefix)unlockedLevel" }
+        static var endlessHighScoresKey: String { "\(keyPrefix)endlessHighScores" }
+        static var targetModeRecordsKey: String { "\(keyPrefix)targetRecords" }
+        static var currentEndlessGameKey: String { "\(keyPrefix)currentEndlessGame" }
+        static var feedbackHistoryKey: String { "\(keyPrefix)feedbackHistory" }
+        static var soundEnabledKey: String { "\(keyPrefix)soundEnabled" }
+        static var hapticEnabledKey: String { "\(keyPrefix)hapticEnabled" }
     }
 
-    // MARK: - Level Names
+    // MARK: - Tile Naming
+
+    private static let numeralNames = ["", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+    private static let windNames = ["East", "South", "West", "North"]
+    private static let dragonNames = ["Red Dragon", "White Dragon", "Green Dragon"]
 
     /// Get the display name for a level's target tile
     static func tileDisplayName(forValue value: Int) -> String {
         switch value {
         case 1...9:
-            return "\(value) Wan"
-        case 10:
-            return "East"
-        case 11:
-            return "South"
-        case 12:
-            return "West"
-        case 13:
-            return "North"
-        case 14:
-            return "Red Dragon"
-        case 15:
-            return "White Dragon"
-        case 16:
-            return "Green Dragon"
+            return "\(numeralNames[value]) Wan"
+        case 10...13:
+            return windNames[value - 10]
+        case 14...16:
+            return dragonNames[value - 14]
         default:
             return "Unknown"
         }
@@ -105,79 +143,37 @@ struct MosaicConstants {
 
     /// Get the asset name for a tile value
     static func tileAssetName(forValue value: Int) -> String {
-        return "char_\(value)"
+        "char_\(value)"
     }
 
     // MARK: - Screen Adaptation
 
     /// Calculate appropriate tile size based on screen width and grid size
     static func calculateTileSize(screenWidth: CGFloat, gridSize: Int) -> CGFloat {
-        let availableWidth = screenWidth - (LayoutMetrics.standardMargin * 2) - (LayoutMetrics.boardPadding * 2)
-        let totalSpacing = LayoutMetrics.tileSpacing * CGFloat(gridSize - 1)
-        return (availableWidth - totalSpacing) / CGFloat(gridSize)
+        let horizontalInsets = LayoutMetrics.standardMargin * 2
+        let boardInsets = LayoutMetrics.boardPadding * 2
+        let usableWidth = screenWidth - horizontalInsets - boardInsets
+
+        let gapCount = gridSize - 1
+        let totalGapWidth = LayoutMetrics.tileSpacing * CGFloat(gapCount)
+
+        return (usableWidth - totalGapWidth) / CGFloat(gridSize)
     }
 
     /// Check if device has a compact screen
     static var isCompactDevice: Bool {
-        return UIScreen.main.bounds.width < 375
+        let screenWidth = UIScreen.main.bounds.width
+        let compactThreshold: CGFloat = 375
+        return screenWidth < compactThreshold
     }
 
     /// Adaptive font size based on screen size
     static func adaptiveFontSize(base: CGFloat) -> CGFloat {
         let screenWidth = UIScreen.main.bounds.width
-        let scaleFactor = min(screenWidth / 375.0, 1.3)
+        let referenceWidth: CGFloat = 375.0
+        let maxScaleFactor: CGFloat = 1.3
+
+        let scaleFactor = min(screenWidth / referenceWidth, maxScaleFactor)
         return base * scaleFactor
-    }
-}
-
-// MARK: - Game Mode Enumeration
-
-enum PorcelainGameMode: Int, Codable {
-    case targetChallenge = 0
-    case endlessVoyage = 1
-
-    var gridDimension: Int {
-        switch self {
-        case .targetChallenge:
-            return MosaicConstants.targetModeGridSize
-        case .endlessVoyage:
-            return MosaicConstants.endlessModeGridSize
-        }
-    }
-
-    var displayTitle: String {
-        switch self {
-        case .targetChallenge:
-            return "Target Mode"
-        case .endlessVoyage:
-            return "Endless Mode"
-        }
-    }
-
-    var briefDescription: String {
-        switch self {
-        case .targetChallenge:
-            return "Complete 14 levels by reaching target tiles"
-        case .endlessVoyage:
-            return "Score as high as possible without limits"
-        }
-    }
-}
-
-// MARK: - Swipe Direction
-
-enum GlideDirection: Int {
-    case northward = 0
-    case southward = 1
-    case westward = 2
-    case eastward = 3
-
-    var opposite: GlideDirection {
-        switch self {
-        case .northward: return .southward
-        case .southward: return .northward
-        case .westward: return .eastward
-        case .eastward: return .westward
-        }
     }
 }

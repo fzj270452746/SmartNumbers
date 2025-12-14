@@ -10,112 +10,244 @@ import UIKit
 /// Color palette inspired by traditional Mahjong aesthetics
 struct CeramicPalette {
 
-    // MARK: - Primary Colors
+    // MARK: - Color Factory Methods
+
+    private static func constructColor(r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat = 1.0) -> UIColor {
+        UIColor(red: r, green: g, blue: b, alpha: a)
+    }
+
+    private static func constructHSB(h: CGFloat, s: CGFloat, b: CGFloat, a: CGFloat = 1.0) -> UIColor {
+        UIColor(hue: h, saturation: s, brightness: b, alpha: a)
+    }
+
+    // MARK: - Primary Palette
 
     /// Deep jade green - primary accent
-    static let jadeEmerald = UIColor(red: 0.18, green: 0.55, blue: 0.42, alpha: 1.0)
+    static var jadeEmerald: UIColor {
+        constructColor(r: 0.18, g: 0.55, b: 0.42)
+    }
 
     /// Rich mahogany brown - board background
-    static let rosewoodBrown = UIColor(red: 0.36, green: 0.20, blue: 0.15, alpha: 1.0)
+    static var rosewoodBrown: UIColor {
+        constructColor(r: 0.36, g: 0.20, b: 0.15)
+    }
 
     /// Ivory white - tile face
-    static let ivoryWhite = UIColor(red: 0.98, green: 0.96, blue: 0.90, alpha: 1.0)
+    static var ivoryWhite: UIColor {
+        constructColor(r: 0.98, g: 0.96, b: 0.90)
+    }
 
     /// Gold accent - highlights and scores
-    static let imperialGold = UIColor(red: 0.85, green: 0.65, blue: 0.13, alpha: 1.0)
+    static var imperialGold: UIColor {
+        constructColor(r: 0.85, g: 0.65, b: 0.13)
+    }
 
     /// Deep red - important actions
-    static let cinnabarRed = UIColor(red: 0.80, green: 0.18, blue: 0.18, alpha: 1.0)
+    static var cinnabarRed: UIColor {
+        constructColor(r: 0.80, g: 0.18, b: 0.18)
+    }
 
-    // MARK: - Background Colors
+    // MARK: - Background Variants
 
     /// Main background gradient start
-    static let bambooForestStart = UIColor(red: 0.12, green: 0.25, blue: 0.22, alpha: 1.0)
+    static var bambooForestStart: UIColor {
+        constructColor(r: 0.12, g: 0.25, b: 0.22)
+    }
 
     /// Main background gradient end
-    static let bambooForestEnd = UIColor(red: 0.08, green: 0.15, blue: 0.14, alpha: 1.0)
+    static var bambooForestEnd: UIColor {
+        constructColor(r: 0.08, g: 0.15, b: 0.14)
+    }
 
     /// Card/panel background
-    static let parchmentBeige = UIColor(red: 0.95, green: 0.91, blue: 0.83, alpha: 1.0)
+    static var parchmentBeige: UIColor {
+        constructColor(r: 0.95, g: 0.91, b: 0.83)
+    }
 
     /// Secondary background
-    static let mistGray = UIColor(red: 0.88, green: 0.87, blue: 0.85, alpha: 1.0)
+    static var mistGray: UIColor {
+        constructColor(r: 0.88, g: 0.87, b: 0.85)
+    }
 
-    // MARK: - Text Colors
+    // MARK: - Typography Colors
 
     /// Primary text on dark backgrounds
-    static let silkWhite = UIColor(red: 0.97, green: 0.95, blue: 0.92, alpha: 1.0)
+    static var silkWhite: UIColor {
+        constructColor(r: 0.97, g: 0.95, b: 0.92)
+    }
 
     /// Primary text on light backgrounds
-    static let inkBlack = UIColor(red: 0.12, green: 0.10, blue: 0.08, alpha: 1.0)
+    static var inkBlack: UIColor {
+        constructColor(r: 0.12, g: 0.10, b: 0.08)
+    }
 
     /// Secondary text
-    static let sageGray = UIColor(red: 0.45, green: 0.45, blue: 0.42, alpha: 1.0)
+    static var sageGray: UIColor {
+        constructColor(r: 0.45, g: 0.45, b: 0.42)
+    }
 
-    // MARK: - Tile Colors
+    // MARK: - Modern Theme Accent Colors
+
+    /// Deep ocean blue - modern accent
+    static var oceanDeep: UIColor {
+        constructColor(r: 0.11, g: 0.18, b: 0.32)
+    }
+
+    /// Aurora purple - gradient accent
+    static var auroraPurple: UIColor {
+        constructColor(r: 0.42, g: 0.28, b: 0.58)
+    }
+
+    /// Sunset coral - warm highlight
+    static var sunsetCoral: UIColor {
+        constructColor(r: 0.95, g: 0.45, b: 0.38)
+    }
+
+    /// Midnight gradient start
+    static var midnightStart: UIColor {
+        constructColor(r: 0.08, g: 0.10, b: 0.20)
+    }
+
+    /// Midnight gradient middle
+    static var midnightMiddle: UIColor {
+        constructColor(r: 0.12, g: 0.16, b: 0.28)
+    }
+
+    /// Midnight gradient end
+    static var midnightEnd: UIColor {
+        constructColor(r: 0.18, g: 0.22, b: 0.35)
+    }
+
+    /// Frosted glass background
+    static var frostedGlass: UIColor {
+        constructColor(r: 1.0, g: 1.0, b: 1.0, a: 0.08)
+    }
+
+    /// Neon glow cyan
+    static var neonCyan: UIColor {
+        constructColor(r: 0.40, g: 0.85, b: 0.95)
+    }
+
+    /// Card glass effect
+    static var glassWhite: UIColor {
+        constructColor(r: 1.0, g: 1.0, b: 1.0, a: 0.12)
+    }
+
+    // MARK: - Tile Specific Colors
 
     /// Tile background base
-    static let tileCream = UIColor(red: 0.96, green: 0.94, blue: 0.88, alpha: 1.0)
+    static var tileCream: UIColor {
+        constructColor(r: 0.96, g: 0.94, b: 0.88)
+    }
 
     /// Tile shadow color
-    static let tileShadow = UIColor(red: 0.20, green: 0.15, blue: 0.12, alpha: 0.4)
+    static var tileShadow: UIColor {
+        constructColor(r: 0.20, g: 0.15, b: 0.12, a: 0.4)
+    }
 
     /// Tile border highlight
-    static let tileHighlight = UIColor(red: 1.0, green: 1.0, blue: 0.98, alpha: 0.8)
+    static var tileHighlight: UIColor {
+        constructColor(r: 1.0, g: 1.0, b: 0.98, a: 0.8)
+    }
 
-    // MARK: - Button Colors
+    // MARK: - Button Gradients
 
     /// Primary button gradient start
-    static let buttonJadeStart = UIColor(red: 0.22, green: 0.62, blue: 0.48, alpha: 1.0)
+    static var buttonJadeStart: UIColor {
+        constructColor(r: 0.22, g: 0.62, b: 0.48)
+    }
 
     /// Primary button gradient end
-    static let buttonJadeEnd = UIColor(red: 0.15, green: 0.48, blue: 0.36, alpha: 1.0)
+    static var buttonJadeEnd: UIColor {
+        constructColor(r: 0.15, g: 0.48, b: 0.36)
+    }
 
     /// Secondary button
-    static let buttonAmber = UIColor(red: 0.90, green: 0.70, blue: 0.20, alpha: 1.0)
+    static var buttonAmber: UIColor {
+        constructColor(r: 0.90, g: 0.70, b: 0.20)
+    }
 
     /// Danger button
-    static let buttonCrimson = UIColor(red: 0.75, green: 0.22, blue: 0.22, alpha: 1.0)
+    static var buttonCrimson: UIColor {
+        constructColor(r: 0.75, g: 0.22, b: 0.22)
+    }
 
-    // MARK: - Level Progression Colors
+    // MARK: - Dynamic Level Colors
 
     /// Colors for different tile levels (1-16)
     static func chromaticTint(forLevel level: Int) -> UIColor {
-        let hueProgress = CGFloat(level - 1) / 15.0
-        let hue = 0.10 + (hueProgress * 0.55) // From warm gold to deep purple
-        let saturation: CGFloat = 0.25 + (hueProgress * 0.35)
-        let brightness: CGFloat = 0.95 - (hueProgress * 0.15)
-        return UIColor(hue: hue, saturation: saturation, brightness: brightness, alpha: 1.0)
+        let clampedLevel = max(1, min(16, level))
+        let progressRatio = CGFloat(clampedLevel - 1) / 15.0
+
+        let hueValue = 0.10 + (progressRatio * 0.55)
+        let saturationValue: CGFloat = 0.25 + (progressRatio * 0.35)
+        let brightnessValue: CGFloat = 0.95 - (progressRatio * 0.15)
+
+        return constructHSB(h: hueValue, s: saturationValue, b: brightnessValue)
     }
 
-    // MARK: - Gradient Helpers
+    // MARK: - Gradient Factory
 
     static func createVerticalGradient(colors: [UIColor], frame: CGRect) -> CAGradientLayer {
-        let gradient = CAGradientLayer()
-        gradient.frame = frame
-        gradient.colors = colors.map { $0.cgColor }
-        gradient.startPoint = CGPoint(x: 0.5, y: 0)
-        gradient.endPoint = CGPoint(x: 0.5, y: 1)
-        return gradient
+        let gradientLayer = CAGradientLayer()
+        gradientLayer.frame = frame
+        gradientLayer.colors = colors.map(\.cgColor)
+        gradientLayer.startPoint = CGPoint(x: 0.5, y: 0)
+        gradientLayer.endPoint = CGPoint(x: 0.5, y: 1)
+        return gradientLayer
     }
 
     static func createDiagonalGradient(colors: [UIColor], frame: CGRect) -> CAGradientLayer {
-        let gradient = CAGradientLayer()
-        gradient.frame = frame
-        gradient.colors = colors.map { $0.cgColor }
-        gradient.startPoint = CGPoint(x: 0, y: 0)
-        gradient.endPoint = CGPoint(x: 1, y: 1)
-        return gradient
+        let gradientLayer = CAGradientLayer()
+        gradientLayer.frame = frame
+        gradientLayer.colors = colors.map(\.cgColor)
+        gradientLayer.startPoint = CGPoint(x: 0, y: 0)
+        gradientLayer.endPoint = CGPoint(x: 1, y: 1)
+        return gradientLayer
+    }
+
+    static func createRadialGlow(centerColor: UIColor, frame: CGRect) -> CAGradientLayer {
+        let glowLayer = CAGradientLayer()
+        glowLayer.type = .radial
+        glowLayer.frame = frame
+        glowLayer.colors = [
+            centerColor.withAlphaComponent(0.3).cgColor,
+            centerColor.withAlphaComponent(0.1).cgColor,
+            UIColor.clear.cgColor
+        ]
+        glowLayer.locations = [0, 0.5, 1]
+        glowLayer.startPoint = CGPoint(x: 0.5, y: 0.5)
+        glowLayer.endPoint = CGPoint(x: 1, y: 1)
+        return glowLayer
     }
 }
 
 // MARK: - Shadow Configuration
 
 struct VelvetShadow {
-    let color: UIColor
-    let opacity: Float
-    let offset: CGSize
-    let radius: CGFloat
+
+    private let shadowConfig: ShadowConfiguration
+
+    struct ShadowConfiguration {
+        let tint: UIColor
+        let alpha: Float
+        let displacement: CGSize
+        let blur: CGFloat
+    }
+
+    var color: UIColor { shadowConfig.tint }
+    var opacity: Float { shadowConfig.alpha }
+    var offset: CGSize { shadowConfig.displacement }
+    var radius: CGFloat { shadowConfig.blur }
+
+    init(color: UIColor, opacity: Float, offset: CGSize, radius: CGFloat) {
+        self.shadowConfig = ShadowConfiguration(
+            tint: color,
+            alpha: opacity,
+            displacement: offset,
+            blur: radius
+        )
+    }
 
     static let tileShadow = VelvetShadow(
         color: CeramicPalette.tileShadow,
@@ -139,9 +271,9 @@ struct VelvetShadow {
     )
 
     func applyTo(layer: CALayer) {
-        layer.shadowColor = color.cgColor
-        layer.shadowOpacity = opacity
-        layer.shadowOffset = offset
-        layer.shadowRadius = radius
+        layer.shadowColor = shadowConfig.tint.cgColor
+        layer.shadowOpacity = shadowConfig.alpha
+        layer.shadowOffset = shadowConfig.displacement
+        layer.shadowRadius = shadowConfig.blur
     }
 }

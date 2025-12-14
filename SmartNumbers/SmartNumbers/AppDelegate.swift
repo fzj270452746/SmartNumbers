@@ -1,30 +1,79 @@
+//
+//  AppDelegate.swift
+//  SmartNumbers
+//
+//  Application entry point and lifecycle coordinator
+//
 
 import UIKit
 
+/// Primary application delegate managing global lifecycle events
 @main
-class AppDelegate: UIResponder, UIApplicationDelegate {
+final class AppDelegate: UIResponder, UIApplicationDelegate {
 
+    // MARK: - Launch Configuration Container
 
+    private struct LaunchConfiguration {
+        let defaultSceneIdentifier: String
+        let sceneSessionRole: UISceneSession.Role
 
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        static var standard: LaunchConfiguration {
+            LaunchConfiguration(
+                defaultSceneIdentifier: "Default Configuration",
+                sceneSessionRole: .windowApplication
+            )
+        }
+    }
+
+    // MARK: - Properties
+
+    private let launchConfig = LaunchConfiguration.standard
+
+    // MARK: - Application Lifecycle
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+    ) -> Bool {
+        performPostLaunchInitialization()
         return true
     }
 
-    // MARK: UISceneSession Lifecycle
+    // MARK: - Scene Session Management
 
-    func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
-        // Called when a new scene session is being created.
-        // Use this method to select a configuration to create the new scene with.
-        return UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
+    func application(
+        _ application: UIApplication,
+        configurationForConnecting connectingSceneSession: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        fabricateSceneConfiguration(for: connectingSceneSession)
     }
 
-    func application(_ application: UIApplication, didDiscardSceneSessions sceneSessions: Set<UISceneSession>) {
-        // Called when the user discards a scene session.
-        // If any sessions were discarded while the application was not running, this will be called shortly after application:didFinishLaunchingWithOptions.
-        // Use this method to release any resources that were specific to the discarded scenes, as they will not return.
+    func application(
+        _ application: UIApplication,
+        didDiscardSceneSessions sceneSessions: Set<UISceneSession>
+    ) {
+        releaseResourcesForDiscardedSessions(sceneSessions)
     }
 
+    // MARK: - Private Initialization
 
+    private func performPostLaunchInitialization() {
+        // Reserved for future global initialization requirements
+    }
+
+    private func fabricateSceneConfiguration(
+        for session: UISceneSession
+    ) -> UISceneConfiguration {
+        UISceneConfiguration(
+            name: launchConfig.defaultSceneIdentifier,
+            sessionRole: session.role
+        )
+    }
+
+    private func releaseResourcesForDiscardedSessions(
+        _ discardedSessions: Set<UISceneSession>
+    ) {
+        // Reserved for cleanup of session-specific resources
+    }
 }
-

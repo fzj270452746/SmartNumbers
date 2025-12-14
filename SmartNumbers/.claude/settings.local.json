@@ -2,7 +2,9 @@
   "permissions": {
     "allow": [
       "Bash(tree:*)",
-      "Bash(xcodebuild:*)"
+      "Bash(xcodebuild:*)",
+      "Bash(pod install)",
+      "Bash(LANG=en_US.UTF-8 pod install:*)"
     ],
     "deny": [],
     "ask": []

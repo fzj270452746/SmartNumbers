@@ -10,64 +10,79 @@ import Foundation
 /// Represents a single score entry for the leaderboard
 struct QuartzScoreRecord: Codable, Comparable {
 
+    // MARK: - Score Data Envelope
+
+    private struct ScoreEnvelope: Codable {
+        let points: Int
+        let mode: PorcelainGameMode
+        let timestamp: Date
+        let maxTile: Int
+        let level: Int?
+        let alias: String
+    }
+
+    private let envelope: ScoreEnvelope
+
     // MARK: - Properties
 
     /// The score achieved
-    let totalPoints: Int
+    var totalPoints: Int { envelope.points }
 
     /// The game mode
-    let playMode: PorcelainGameMode
+    var playMode: PorcelainGameMode { envelope.mode }
 
     /// When the score was achieved
-    let achievementTimestamp: Date
+    var achievementTimestamp: Date { envelope.timestamp }
 
     /// Highest tile reached (for display purposes)
-    let peakTileValue: Int
+    var peakTileValue: Int { envelope.maxTile }
 
     /// Level reached (for target mode)
-    let levelAttained: Int?
+    var levelAttained: Int? { envelope.level }
 
     /// Player identifier (can be customized later)
-    let playerAlias: String
+    var playerAlias: String { envelope.alias }
 
     // MARK: - Initialization
 
     init(totalPoints: Int, playMode: PorcelainGameMode, peakTileValue: Int, levelAttained: Int? = nil, playerAlias: String = "Player") {
-        self.totalPoints = totalPoints
-        self.playMode = playMode
-        self.achievementTimestamp = Date()
-        self.peakTileValue = peakTileValue
-        self.levelAttained = levelAttained
-        self.playerAlias = playerAlias
+        self.envelope = ScoreEnvelope(
+            points: totalPoints,
+            mode: playMode,
+            timestamp: Date(),
+            maxTile: peakTileValue,
+            level: levelAttained,
+            alias: playerAlias
+        )
     }
 
     // MARK: - Formatted Display
 
     var formattedTimestamp: String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .short
-        formatter.timeStyle = .short
-        return formatter.string(from: achievementTimestamp)
+        let dateFormatter = DateFormatter()
+        dateFormatter.dateStyle = .short
+        dateFormatter.timeStyle = .short
+        return dateFormatter.string(from: envelope.timestamp)
     }
 
     var formattedScore: String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        return formatter.string(from: NSNumber(value: totalPoints)) ?? "\(totalPoints)"
+        let numFormatter = NumberFormatter()
+        numFormatter.numberStyle = .decimal
+        return numFormatter.string(from: NSNumber(value: envelope.points)) ?? "\(envelope.points)"
     }
 
     var peakTileName: String {
-        return MosaicConstants.tileDisplayName(forValue: peakTileValue)
+        MosaicConstants.tileDisplayName(forValue: envelope.maxTile)
     }
 
     // MARK: - Comparable
 
     static func < (lhs: QuartzScoreRecord, rhs: QuartzScoreRecord) -> Bool {
-        return lhs.totalPoints < rhs.totalPoints
+        lhs.envelope.points < rhs.envelope.points
     }
 
     static func == (lhs: QuartzScoreRecord, rhs: QuartzScoreRecord) -> Bool {
-        return lhs.totalPoints == rhs.totalPoints && lhs.achievementTimestamp == rhs.achievementTimestamp
+        lhs.envelope.points == rhs.envelope.points && lhs.envelope.timestamp == rhs.envelope.timestamp
     }
 }
 
@@ -76,29 +91,51 @@ struct QuartzScoreRecord: Codable, Comparable {
 /// Records completion of a target mode level
 struct AmberLevelRecord: Codable {
 
+    // MARK: - Completion Data Container
+
+    private struct CompletionData: Codable {
+        let level: Int
+        let completed: Date
+        let moves: Int
+        let elapsed: TimeInterval
+    }
+
+    private let data: CompletionData
+
     /// The level number (1-14)
-    let levelNumber: Int
+    var levelNumber: Int { data.level }
 
     /// When the level was completed
-    let completionTimestamp: Date
+    var completionTimestamp: Date { data.completed }
 
     /// Number of moves taken
-    let movesExpended: Int
+    var movesExpended: Int { data.moves }
 
     /// Time taken to complete (in seconds)
-    let durationSeconds: TimeInterval
+    var durationSeconds: TimeInterval { data.elapsed }
+
+    // MARK: - Initialization
+
+    init(levelNumber: Int, completionTimestamp: Date, movesExpended: Int, durationSeconds: TimeInterval) {
+        self.data = CompletionData(
+            level: levelNumber,
+            completed: completionTimestamp,
+            moves: movesExpended,
+            elapsed: durationSeconds
+        )
+    }
 
     // MARK: - Formatted Display
 
     var formattedDuration: String {
-        let minutes = Int(durationSeconds) / 60
-        let seconds = Int(durationSeconds) % 60
-        return String(format: "%d:%02d", minutes, seconds)
+        let totalSeconds = Int(data.elapsed)
+        let minutesPart = totalSeconds / 60
+        let secondsPart = totalSeconds % 60
+        return String(format: "%d:%02d", minutesPart, secondsPart)
     }
 
     var targetTileName: String {
-        // Level 1 targets char_3, level 2 targets char_4, etc.
-        let targetValue = levelNumber + 2
+        let targetValue = data.level + 2
         return MosaicConstants.tileDisplayName(forValue: targetValue)
     }
 }
@@ -108,29 +145,42 @@ struct AmberLevelRecord: Codable {
 /// Represents user feedback submission
 struct OpalFeedbackEntry: Codable {
 
+    // MARK: - Feedback Payload
+
+    private struct FeedbackPayload: Codable {
+        let token: UUID
+        let content: String
+        let submitted: Date
+        let contact: String?
+    }
+
+    private let payload: FeedbackPayload
+
     /// Unique identifier
-    let entryToken: UUID
+    var entryToken: UUID { payload.token }
 
     /// The feedback content
-    let feedbackContent: String
+    var feedbackContent: String { payload.content }
 
     /// When submitted
-    let submissionTimestamp: Date
+    var submissionTimestamp: Date { payload.submitted }
 
     /// Optional contact info
-    let contactInfo: String?
+    var contactInfo: String? { payload.contact }
 
     init(feedbackContent: String, contactInfo: String? = nil) {
-        self.entryToken = UUID()
-        self.feedbackContent = feedbackContent
-        self.submissionTimestamp = Date()
-        self.contactInfo = contactInfo
+        self.payload = FeedbackPayload(
+            token: UUID(),
+            content: feedbackContent,
+            submitted: Date(),
+            contact: contactInfo
+        )
     }
 
     var formattedTimestamp: String {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
-        return formatter.string(from: submissionTimestamp)
+        return formatter.string(from: payload.submitted)
     }
 }

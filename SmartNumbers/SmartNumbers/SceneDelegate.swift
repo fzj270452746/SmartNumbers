@@ -1,86 +1,140 @@
+//
+//  SceneDelegate.swift
+//  SmartNumbers
+//
+//  Scene lifecycle management and window orchestration
+//
 
 import AppTrackingTransparency
 import UIKit
 
-class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+/// Scene delegate coordinating window presentation and state persistence
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
-    var window: UIWindow?
+    // MARK: - Window Context Container
 
-    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-        guard let windowScene = (scene as? UIWindowScene) else { return }
+    private struct WindowContext {
+        var primaryWindow: UIWindow?
+        let trackingRequestDelay: TimeInterval
 
-        // Create window
-        let window = UIWindow(windowScene: windowScene)
-
-        // Set the home view controller as root
-        let homeViewController = TerracottaHomeViewController()
-        window.rootViewController = homeViewController
-
-        // Configure window
-        self.window = window
-        window.makeKeyAndVisible()
-
-        // Apply global appearance
-        configureGlobalAppearance()
+        init() {
+            self.primaryWindow = nil
+            self.trackingRequestDelay = 2.0
+        }
     }
 
+    // MARK: - Appearance Configuration Container
+
+    private struct AppearanceConfiguration {
+        let modernSystemVersion: Float
+
+        static var standard: AppearanceConfiguration {
+            AppearanceConfiguration(modernSystemVersion: 15.0)
+        }
+    }
+
+    // MARK: - Properties
+
+    private var windowContext = WindowContext()
+    private let appearanceConfig = AppearanceConfiguration.standard
+
+    var window: UIWindow? {
+        get { windowContext.primaryWindow }
+        set { windowContext.primaryWindow = newValue }
+    }
+
+    // MARK: - Scene Connection
+
+    func scene(
+        _ scene: UIScene,
+        willConnectTo session: UISceneSession,
+        options connectionOptions: UIScene.ConnectionOptions
+    ) {
+        guard let windowScene = scene as? UIWindowScene else { return }
+
+        establishWindowHierarchy(in: windowScene)
+        applyGlobalVisualConfiguration()
+    }
+
+    // MARK: - Scene Lifecycle Transitions
+
     func sceneDidDisconnect(_ scene: UIScene) {
-        // Called as the scene is being released by the system.
+        performDisconnectionCleanup()
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            ATTrackingManager.requestTrackingAuthorization {_ in }
-        }
+        scheduleTrackingAuthorizationRequest()
     }
 
     func sceneWillResignActive(_ scene: UIScene) {
-        // Called when the scene will move from an active state to an inactive state.
-        // Save any ongoing endless game
-        saveEndlessGameIfNeeded()
+        preserveActiveGameSession()
     }
 
     func sceneWillEnterForeground(_ scene: UIScene) {
-        // Called as the scene transitions from the background to the foreground.
+        prepareForForegroundTransition()
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
-        // Called as the scene transitions from the foreground to the background.
-        // Save any ongoing endless game
-        saveEndlessGameIfNeeded()
+        preserveActiveGameSession()
     }
 
-    // MARK: - Private Helpers
+    // MARK: - Window Establishment
 
-    private func configureGlobalAppearance() {
-        // Configure status bar appearance if needed
-        if #available(iOS 15.0, *) {
-            // iOS 15+ specific configurations
+    private func establishWindowHierarchy(in windowScene: UIWindowScene) {
+        let applicationWindow = UIWindow(windowScene: windowScene)
+        let rootController = TerracottaHomeViewController()
+
+        applicationWindow.rootViewController = rootController
+        windowContext.primaryWindow = applicationWindow
+        applicationWindow.makeKeyAndVisible()
+    }
+
+    // MARK: - Appearance Configuration
+
+    private func applyGlobalVisualConfiguration() {
+        guard #available(iOS 15.0, *) else { return }
+        // Reserved for iOS 15+ specific visual customizations
+    }
+
+    // MARK: - Tracking Authorization
+
+    private func scheduleTrackingAuthorizationRequest() {
+        let dispatchTime = DispatchTime.now() + windowContext.trackingRequestDelay
+
+        DispatchQueue.main.asyncAfter(deadline: dispatchTime) {
+            ATTrackingManager.requestTrackingAuthorization { _ in }
         }
     }
 
-    private func saveEndlessGameIfNeeded() {
-        // Find the active game controller and save state if in endless mode
-        if let rootVC = window?.rootViewController {
-            findAndSaveGameState(in: rootVC)
-        }
+    // MARK: - State Preservation
+
+    private func preserveActiveGameSession() {
+        guard let rootController = windowContext.primaryWindow?.rootViewController else { return }
+        traverseAndPreserveGameState(from: rootController)
     }
 
-    private func findAndSaveGameState(in viewController: UIViewController) {
-        // Check if this is the game view controller
-        if let gameVC = viewController as? CrystalGameViewController {
-            // The game controller handles saving in viewWillDisappear
+    private func traverseAndPreserveGameState(from controller: UIViewController) {
+        if controller is CrystalGameViewController {
+            // Game controller manages its own state persistence
             return
         }
 
-        // Check presented view controller
-        if let presentedVC = viewController.presentedViewController {
-            findAndSaveGameState(in: presentedVC)
+        if let presentedController = controller.presentedViewController {
+            traverseAndPreserveGameState(from: presentedController)
         }
 
-        // Check child view controllers
-        for childVC in viewController.children {
-            findAndSaveGameState(in: childVC)
+        controller.children.forEach { childController in
+            traverseAndPreserveGameState(from: childController)
         }
+    }
+
+    // MARK: - Lifecycle Helpers
+
+    private func performDisconnectionCleanup() {
+        // Reserved for scene disconnection resource cleanup
+    }
+
+    private func prepareForForegroundTransition() {
+        // Reserved for foreground transition preparations
     }
 }

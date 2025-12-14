@@ -8,264 +8,280 @@
 import Foundation
 
 /// Singleton manager for persisting game data
-class GranitePersistenceManager {
+final class GranitePersistenceManager {
 
     // MARK: - Singleton
 
     static let sharedVault = GranitePersistenceManager()
 
-    private init() {
-        loadAllData()
+    // MARK: - Internal Storage Container
+
+    private struct VaultContents {
+        var maxUnlockedLevel: Int
+        var endlessRecords: [QuartzScoreRecord]
+        var levelRecords: [Int: AmberLevelRecord]
+        var savedGame: ObsidianGameBoard?
+        var userFeedback: [OpalFeedbackEntry]
+        var soundOn: Bool
+        var hapticsOn: Bool
     }
+
+    private var vault: VaultContents
 
     // MARK: - Properties
 
     /// Currently unlocked level (1-14)
-    private(set) var unlockedLevelIndex: Int = 1
+    var unlockedLevelIndex: Int { vault.maxUnlockedLevel }
 
     /// Endless mode high scores
-    private(set) var endlessScoreArchive: [QuartzScoreRecord] = []
+    var endlessScoreArchive: [QuartzScoreRecord] { vault.endlessRecords }
 
     /// Target mode completion records
-    private(set) var levelCompletionArchive: [Int: AmberLevelRecord] = [:]
+    var levelCompletionArchive: [Int: AmberLevelRecord] { vault.levelRecords }
 
     /// Saved endless game state
-    private(set) var preservedEndlessGame: ObsidianGameBoard?
+    var preservedEndlessGame: ObsidianGameBoard? { vault.savedGame }
 
     /// Feedback history
-    private(set) var feedbackLedger: [OpalFeedbackEntry] = []
+    var feedbackLedger: [OpalFeedbackEntry] { vault.userFeedback }
 
     /// Sound enabled setting
-    private(set) var acousticsEnabled: Bool = true
+    var acousticsEnabled: Bool { vault.soundOn }
 
     /// Haptic enabled setting
-    private(set) var tactileFeedbackEnabled: Bool = true
+    var tactileFeedbackEnabled: Bool { vault.hapticsOn }
 
-    // MARK: - User Defaults Access
+    // MARK: - Persistence Backend
 
-    private let storageContainer = UserDefaults.standard
+    private let persistenceBackend: UserDefaults
 
-    // MARK: - Load Data
-
-    private func loadAllData() {
-        loadUnlockedLevel()
-        loadEndlessScores()
-        loadLevelRecords()
-        loadSavedGame()
-        loadFeedback()
-        loadSettings()
+    private enum StorageKey {
+        static let unlockedLevel = MosaicConstants.PersistenceKeys.unlockedLevelKey
+        static let endlessScores = MosaicConstants.PersistenceKeys.endlessHighScoresKey
+        static let targetRecords = MosaicConstants.PersistenceKeys.targetModeRecordsKey
+        static let savedGame = MosaicConstants.PersistenceKeys.currentEndlessGameKey
+        static let feedback = MosaicConstants.PersistenceKeys.feedbackHistoryKey
+        static let soundEnabled = MosaicConstants.PersistenceKeys.soundEnabledKey
+        static let hapticsEnabled = MosaicConstants.PersistenceKeys.hapticEnabledKey
     }
 
-    private func loadUnlockedLevel() {
-        let saved = storageContainer.integer(forKey: MosaicConstants.PersistenceKeys.unlockedLevelKey)
-        unlockedLevelIndex = max(1, saved)
+    // MARK: - Initialization
+
+    private init() {
+        self.persistenceBackend = UserDefaults.standard
+        self.vault = VaultContents(
+            maxUnlockedLevel: 1,
+            endlessRecords: [],
+            levelRecords: [:],
+            savedGame: nil,
+            userFeedback: [],
+            soundOn: true,
+            hapticsOn: true
+        )
+        hydrateFromStorage()
     }
 
-    private func loadEndlessScores() {
-        guard let data = storageContainer.data(forKey: MosaicConstants.PersistenceKeys.endlessHighScoresKey) else {
-            endlessScoreArchive = []
-            return
-        }
+    // MARK: - Data Hydration
 
-        do {
-            endlessScoreArchive = try JSONDecoder().decode([QuartzScoreRecord].self, from: data)
-            endlessScoreArchive.sort { $0.totalPoints > $1.totalPoints }
-        } catch {
-            endlessScoreArchive = []
+    private func hydrateFromStorage() {
+        hydrateUnlockedLevel()
+        hydrateEndlessScores()
+        hydrateLevelRecords()
+        hydrateSavedGame()
+        hydrateFeedback()
+        hydrateSettings()
+    }
+
+    private func hydrateUnlockedLevel() {
+        let storedValue = persistenceBackend.integer(forKey: StorageKey.unlockedLevel)
+        vault.maxUnlockedLevel = max(1, storedValue)
+    }
+
+    private func hydrateEndlessScores() {
+        guard let encodedData = persistenceBackend.data(forKey: StorageKey.endlessScores) else { return }
+
+        let decoder = JSONDecoder()
+        guard let decoded = try? decoder.decode([QuartzScoreRecord].self, from: encodedData) else { return }
+
+        vault.endlessRecords = decoded.sorted { $0.totalPoints > $1.totalPoints }
+    }
+
+    private func hydrateLevelRecords() {
+        guard let encodedData = persistenceBackend.data(forKey: StorageKey.targetRecords) else { return }
+
+        let decoder = JSONDecoder()
+        guard let decoded = try? decoder.decode([Int: AmberLevelRecord].self, from: encodedData) else { return }
+
+        vault.levelRecords = decoded
+    }
+
+    private func hydrateSavedGame() {
+        guard let encodedData = persistenceBackend.data(forKey: StorageKey.savedGame) else { return }
+
+        let decoder = JSONDecoder()
+        vault.savedGame = try? decoder.decode(ObsidianGameBoard.self, from: encodedData)
+    }
+
+    private func hydrateFeedback() {
+        guard let encodedData = persistenceBackend.data(forKey: StorageKey.feedback) else { return }
+
+        let decoder = JSONDecoder()
+        guard let decoded = try? decoder.decode([OpalFeedbackEntry].self, from: encodedData) else { return }
+
+        vault.userFeedback = decoded
+    }
+
+    private func hydrateSettings() {
+        if persistenceBackend.object(forKey: StorageKey.soundEnabled) != nil {
+            vault.soundOn = persistenceBackend.bool(forKey: StorageKey.soundEnabled)
+        }
+        if persistenceBackend.object(forKey: StorageKey.hapticsEnabled) != nil {
+            vault.hapticsOn = persistenceBackend.bool(forKey: StorageKey.hapticsEnabled)
         }
     }
 
-    private func loadLevelRecords() {
-        guard let data = storageContainer.data(forKey: MosaicConstants.PersistenceKeys.targetModeRecordsKey) else {
-            levelCompletionArchive = [:]
-            return
-        }
-
-        do {
-            levelCompletionArchive = try JSONDecoder().decode([Int: AmberLevelRecord].self, from: data)
-        } catch {
-            levelCompletionArchive = [:]
-        }
-    }
-
-    private func loadSavedGame() {
-        guard let data = storageContainer.data(forKey: MosaicConstants.PersistenceKeys.currentEndlessGameKey) else {
-            preservedEndlessGame = nil
-            return
-        }
-
-        do {
-            preservedEndlessGame = try JSONDecoder().decode(ObsidianGameBoard.self, from: data)
-        } catch {
-            preservedEndlessGame = nil
-        }
-    }
-
-    private func loadFeedback() {
-        guard let data = storageContainer.data(forKey: MosaicConstants.PersistenceKeys.feedbackHistoryKey) else {
-            feedbackLedger = []
-            return
-        }
-
-        do {
-            feedbackLedger = try JSONDecoder().decode([OpalFeedbackEntry].self, from: data)
-        } catch {
-            feedbackLedger = []
-        }
-    }
-
-    private func loadSettings() {
-        if storageContainer.object(forKey: MosaicConstants.PersistenceKeys.soundEnabledKey) != nil {
-            acousticsEnabled = storageContainer.bool(forKey: MosaicConstants.PersistenceKeys.soundEnabledKey)
-        }
-        if storageContainer.object(forKey: MosaicConstants.PersistenceKeys.hapticEnabledKey) != nil {
-            tactileFeedbackEnabled = storageContainer.bool(forKey: MosaicConstants.PersistenceKeys.hapticEnabledKey)
-        }
-    }
-
-    // MARK: - Save Operations
+    // MARK: - Level Progress
 
     /// Unlock a new level
     func advanceUnlockedLevel(to level: Int) {
-        guard level > unlockedLevelIndex && level <= MosaicConstants.totalLevelCount else { return }
-        unlockedLevelIndex = level
-        storageContainer.set(level, forKey: MosaicConstants.PersistenceKeys.unlockedLevelKey)
+        guard level > vault.maxUnlockedLevel else { return }
+        guard level <= MosaicConstants.totalLevelCount else { return }
+
+        vault.maxUnlockedLevel = level
+        persistenceBackend.set(level, forKey: StorageKey.unlockedLevel)
     }
-
-    /// Add a new endless mode score
-    func archiveEndlessScore(_ record: QuartzScoreRecord) {
-        endlessScoreArchive.append(record)
-        endlessScoreArchive.sort { $0.totalPoints > $1.totalPoints }
-
-        // Keep only top 100 scores
-        if endlessScoreArchive.count > 100 {
-            endlessScoreArchive = Array(endlessScoreArchive.prefix(100))
-        }
-
-        saveEndlessScores()
-    }
-
-    private func saveEndlessScores() {
-        do {
-            let data = try JSONEncoder().encode(endlessScoreArchive)
-            storageContainer.set(data, forKey: MosaicConstants.PersistenceKeys.endlessHighScoresKey)
-        } catch {
-            print("Failed to save endless scores: \(error)")
-        }
-    }
-
-    /// Record level completion
-    func chronicleLevelCompletion(_ record: AmberLevelRecord) {
-        // Only save if it's a better record
-        if let existing = levelCompletionArchive[record.levelNumber] {
-            if record.movesExpended < existing.movesExpended {
-                levelCompletionArchive[record.levelNumber] = record
-            }
-        } else {
-            levelCompletionArchive[record.levelNumber] = record
-        }
-
-        // Unlock next level
-        if record.levelNumber < MosaicConstants.totalLevelCount {
-            advanceUnlockedLevel(to: record.levelNumber + 1)
-        }
-
-        saveLevelRecords()
-    }
-
-    private func saveLevelRecords() {
-        do {
-            let data = try JSONEncoder().encode(levelCompletionArchive)
-            storageContainer.set(data, forKey: MosaicConstants.PersistenceKeys.targetModeRecordsKey)
-        } catch {
-            print("Failed to save level records: \(error)")
-        }
-    }
-
-    /// Save current endless game state
-    func preserveEndlessGame(_ board: ObsidianGameBoard) {
-        preservedEndlessGame = board
-
-        do {
-            let data = try JSONEncoder().encode(board)
-            storageContainer.set(data, forKey: MosaicConstants.PersistenceKeys.currentEndlessGameKey)
-        } catch {
-            print("Failed to save game: \(error)")
-        }
-    }
-
-    /// Clear saved endless game
-    func discardEndlessGame() {
-        preservedEndlessGame = nil
-        storageContainer.removeObject(forKey: MosaicConstants.PersistenceKeys.currentEndlessGameKey)
-    }
-
-    /// Submit feedback
-    func logFeedback(_ entry: OpalFeedbackEntry) {
-        feedbackLedger.append(entry)
-
-        do {
-            let data = try JSONEncoder().encode(feedbackLedger)
-            storageContainer.set(data, forKey: MosaicConstants.PersistenceKeys.feedbackHistoryKey)
-        } catch {
-            print("Failed to save feedback: \(error)")
-        }
-    }
-
-    /// Update sound setting
-    func adjustAcoustics(enabled: Bool) {
-        acousticsEnabled = enabled
-        storageContainer.set(enabled, forKey: MosaicConstants.PersistenceKeys.soundEnabledKey)
-    }
-
-    /// Update haptic setting
-    func adjustTactileFeedback(enabled: Bool) {
-        tactileFeedbackEnabled = enabled
-        storageContainer.set(enabled, forKey: MosaicConstants.PersistenceKeys.hapticEnabledKey)
-    }
-
-    // MARK: - Query Methods
 
     /// Check if a level is unlocked
     func isLevelAccessible(_ level: Int) -> Bool {
-        return level <= unlockedLevelIndex
+        level <= vault.maxUnlockedLevel
+    }
+
+    // MARK: - Endless Mode Scores
+
+    /// Add a new endless mode score
+    func archiveEndlessScore(_ record: QuartzScoreRecord) {
+        vault.endlessRecords.append(record)
+        vault.endlessRecords.sort { $0.totalPoints > $1.totalPoints }
+
+        let maxRecords = 100
+        if vault.endlessRecords.count > maxRecords {
+            vault.endlessRecords = Array(vault.endlessRecords.prefix(maxRecords))
+        }
+
+        persistEndlessScores()
+    }
+
+    private func persistEndlessScores() {
+        let encoder = JSONEncoder()
+        guard let encodedData = try? encoder.encode(vault.endlessRecords) else { return }
+        persistenceBackend.set(encodedData, forKey: StorageKey.endlessScores)
     }
 
     /// Get top N endless scores
     func retrieveTopEndlessScores(count: Int) -> [QuartzScoreRecord] {
-        return Array(endlessScoreArchive.prefix(count))
+        Array(vault.endlessRecords.prefix(count))
+    }
+
+    // MARK: - Target Mode Records
+
+    /// Record level completion
+    func chronicleLevelCompletion(_ record: AmberLevelRecord) {
+        if let existingRecord = vault.levelRecords[record.levelNumber] {
+            guard record.movesExpended < existingRecord.movesExpended else { return }
+        }
+
+        vault.levelRecords[record.levelNumber] = record
+
+        let nextLevel = record.levelNumber + 1
+        if nextLevel <= MosaicConstants.totalLevelCount {
+            advanceUnlockedLevel(to: nextLevel)
+        }
+
+        persistLevelRecords()
+    }
+
+    private func persistLevelRecords() {
+        let encoder = JSONEncoder()
+        guard let encodedData = try? encoder.encode(vault.levelRecords) else { return }
+        persistenceBackend.set(encodedData, forKey: StorageKey.targetRecords)
     }
 
     /// Get best record for a level
     func retrieveLevelRecord(for level: Int) -> AmberLevelRecord? {
-        return levelCompletionArchive[level]
+        vault.levelRecords[level]
+    }
+
+    // MARK: - Saved Game State
+
+    /// Save current endless game state
+    func preserveEndlessGame(_ board: ObsidianGameBoard) {
+        vault.savedGame = board
+
+        let encoder = JSONEncoder()
+        guard let encodedData = try? encoder.encode(board) else { return }
+        persistenceBackend.set(encodedData, forKey: StorageKey.savedGame)
+    }
+
+    /// Clear saved endless game
+    func discardEndlessGame() {
+        vault.savedGame = nil
+        persistenceBackend.removeObject(forKey: StorageKey.savedGame)
     }
 
     /// Check if there's a saved endless game
     var hasSavedEndlessGame: Bool {
-        return preservedEndlessGame != nil
+        vault.savedGame != nil
+    }
+
+    // MARK: - Feedback
+
+    /// Submit feedback
+    func logFeedback(_ entry: OpalFeedbackEntry) {
+        vault.userFeedback.append(entry)
+
+        let encoder = JSONEncoder()
+        guard let encodedData = try? encoder.encode(vault.userFeedback) else { return }
+        persistenceBackend.set(encodedData, forKey: StorageKey.feedback)
+    }
+
+    // MARK: - Settings
+
+    /// Update sound setting
+    func adjustAcoustics(enabled: Bool) {
+        vault.soundOn = enabled
+        persistenceBackend.set(enabled, forKey: StorageKey.soundEnabled)
+    }
+
+    /// Update haptic setting
+    func adjustTactileFeedback(enabled: Bool) {
+        vault.hapticsOn = enabled
+        persistenceBackend.set(enabled, forKey: StorageKey.hapticsEnabled)
     }
 
     // MARK: - Reset
 
     /// Reset all game data (for testing or user request)
     func purgeAllData() {
-        unlockedLevelIndex = 1
-        endlessScoreArchive = []
-        levelCompletionArchive = [:]
-        preservedEndlessGame = nil
-        feedbackLedger = []
+        vault = VaultContents(
+            maxUnlockedLevel: 1,
+            endlessRecords: [],
+            levelRecords: [:],
+            savedGame: nil,
+            userFeedback: [],
+            soundOn: true,
+            hapticsOn: true
+        )
 
-        let keys = [
-            MosaicConstants.PersistenceKeys.unlockedLevelKey,
-            MosaicConstants.PersistenceKeys.endlessHighScoresKey,
-            MosaicConstants.PersistenceKeys.targetModeRecordsKey,
-            MosaicConstants.PersistenceKeys.currentEndlessGameKey,
-            MosaicConstants.PersistenceKeys.feedbackHistoryKey
+        let keysToRemove = [
+            StorageKey.unlockedLevel,
+            StorageKey.endlessScores,
+            StorageKey.targetRecords,
+            StorageKey.savedGame,
+            StorageKey.feedback
         ]
 
-        for key in keys {
-            storageContainer.removeObject(forKey: key)
+        keysToRemove.forEach { key in
+            persistenceBackend.removeObject(forKey: key)
         }
     }
 }

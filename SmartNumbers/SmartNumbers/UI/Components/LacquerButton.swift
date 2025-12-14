@@ -9,29 +9,31 @@ import UIKit
 
 /// Style variants for lacquer buttons
 enum LacquerButtonStyle {
-    case primary      // Jade green
-    case secondary    // Gold/amber
-    case danger       // Red
-    case subtle       // Transparent with border
-    case locked       // Grayed out
+    case primary
+    case secondary
+    case danger
+    case subtle
+    case locked
 }
 
 /// Custom themed button for the game
-class LacquerButton: UIButton {
+final class LacquerButton: UIButton {
+
+    // MARK: - Internal State
+
+    private struct ButtonState {
+        var style: LacquerButtonStyle
+        var depressed: Bool
+    }
 
     // MARK: - Properties
 
-    /// Current button style
-    private(set) var buttonStyle: LacquerButtonStyle = .primary
-
-    /// Gradient layer for background
+    private var buttonState: ButtonState
     private var gradientLayer: CAGradientLayer?
 
-    /// Whether the button shows a pressed state
-    private var isDepressed: Bool = false
+    var buttonStyle: LacquerButtonStyle { buttonState.style }
 
-    /// Icon image view (optional)
-    private let emblemImageView: UIImageView = {
+    private lazy var emblemImageView: UIImageView = {
         let imageView = UIImageView()
         imageView.contentMode = .scaleAspectFit
         imageView.translatesAutoresizingMaskIntoConstraints = false
@@ -42,11 +44,13 @@ class LacquerButton: UIButton {
     // MARK: - Initialization
 
     override init(frame: CGRect) {
+        self.buttonState = ButtonState(style: .primary, depressed: false)
         super.init(frame: frame)
         assembleButton()
     }
 
     required init?(coder: NSCoder) {
+        self.buttonState = ButtonState(style: .primary, depressed: false)
         super.init(coder: coder)
         assembleButton()
     }
@@ -78,105 +82,83 @@ class LacquerButton: UIButton {
 
     /// Apply a style to the button
     func applyStyle(_ style: LacquerButtonStyle) {
-        self.buttonStyle = style
+        buttonState.style = style
 
-        // Remove existing gradient
         gradientLayer?.removeFromSuperlayer()
         gradientLayer = nil
 
-        switch style {
-        case .primary:
-            applyPrimaryStyle()
-        case .secondary:
-            applySecondaryStyle()
-        case .danger:
-            applyDangerStyle()
-        case .subtle:
-            applySubtleStyle()
-        case .locked:
-            applyLockedStyle()
-        }
+        let styleApplicator: [LacquerButtonStyle: () -> Void] = [
+            .primary: applyPrimaryStyle,
+            .secondary: applySecondaryStyle,
+            .danger: applyDangerStyle,
+            .subtle: applySubtleStyle,
+            .locked: applyLockedStyle
+        ]
 
+        styleApplicator[style]?()
         VelvetShadow.buttonShadow.applyTo(layer: layer)
     }
 
     private func applyPrimaryStyle() {
-        let gradient = CAGradientLayer()
-        gradient.colors = [
-            CeramicPalette.buttonJadeStart.cgColor,
-            CeramicPalette.buttonJadeEnd.cgColor
-        ]
-        gradient.startPoint = CGPoint(x: 0.5, y: 0)
-        gradient.endPoint = CGPoint(x: 0.5, y: 1)
-        gradient.cornerRadius = MosaicConstants.LayoutMetrics.buttonCornerRadius
-
+        let gradient = createGradientLayer(
+            colors: [CeramicPalette.buttonJadeStart, CeramicPalette.buttonJadeEnd]
+        )
         layer.insertSublayer(gradient, at: 0)
         gradientLayer = gradient
 
         setTitleColor(CeramicPalette.silkWhite, for: .normal)
         setTitleColor(CeramicPalette.silkWhite.withAlphaComponent(0.7), for: .highlighted)
-
         layer.borderWidth = 0
     }
 
     private func applySecondaryStyle() {
-        let gradient = CAGradientLayer()
-        gradient.colors = [
-            CeramicPalette.imperialGold.cgColor,
-            CeramicPalette.buttonAmber.cgColor
-        ]
-        gradient.startPoint = CGPoint(x: 0.5, y: 0)
-        gradient.endPoint = CGPoint(x: 0.5, y: 1)
-        gradient.cornerRadius = MosaicConstants.LayoutMetrics.buttonCornerRadius
-
+        let gradient = createGradientLayer(
+            colors: [CeramicPalette.imperialGold, CeramicPalette.buttonAmber]
+        )
         layer.insertSublayer(gradient, at: 0)
         gradientLayer = gradient
 
         setTitleColor(CeramicPalette.inkBlack, for: .normal)
         setTitleColor(CeramicPalette.inkBlack.withAlphaComponent(0.7), for: .highlighted)
-
         layer.borderWidth = 0
     }
 
     private func applyDangerStyle() {
-        let gradient = CAGradientLayer()
-        gradient.colors = [
-            CeramicPalette.cinnabarRed.cgColor,
-            CeramicPalette.buttonCrimson.cgColor
-        ]
-        gradient.startPoint = CGPoint(x: 0.5, y: 0)
-        gradient.endPoint = CGPoint(x: 0.5, y: 1)
-        gradient.cornerRadius = MosaicConstants.LayoutMetrics.buttonCornerRadius
-
+        let gradient = createGradientLayer(
+            colors: [CeramicPalette.cinnabarRed, CeramicPalette.buttonCrimson]
+        )
         layer.insertSublayer(gradient, at: 0)
         gradientLayer = gradient
 
         setTitleColor(CeramicPalette.silkWhite, for: .normal)
         setTitleColor(CeramicPalette.silkWhite.withAlphaComponent(0.7), for: .highlighted)
-
         layer.borderWidth = 0
     }
 
     private func applySubtleStyle() {
         backgroundColor = UIColor.clear
-
         setTitleColor(CeramicPalette.silkWhite, for: .normal)
         setTitleColor(CeramicPalette.silkWhite.withAlphaComponent(0.5), for: .highlighted)
-
         layer.borderWidth = 2
         layer.borderColor = CeramicPalette.silkWhite.withAlphaComponent(0.5).cgColor
     }
 
     private func applyLockedStyle() {
         backgroundColor = CeramicPalette.mistGray.withAlphaComponent(0.5)
-
         setTitleColor(CeramicPalette.sageGray, for: .normal)
         setTitleColor(CeramicPalette.sageGray.withAlphaComponent(0.5), for: .highlighted)
-
         layer.borderWidth = 1
         layer.borderColor = CeramicPalette.sageGray.withAlphaComponent(0.3).cgColor
-
         isUserInteractionEnabled = false
+    }
+
+    private func createGradientLayer(colors: [UIColor]) -> CAGradientLayer {
+        let gradient = CAGradientLayer()
+        gradient.colors = colors.map(\.cgColor)
+        gradient.startPoint = CGPoint(x: 0.5, y: 0)
+        gradient.endPoint = CGPoint(x: 0.5, y: 1)
+        gradient.cornerRadius = MosaicConstants.LayoutMetrics.buttonCornerRadius
+        return gradient
     }
 
     // MARK: - Icon Support
@@ -190,20 +172,23 @@ class LacquerButton: UIButton {
 
         emblemImageView.image = image.withRenderingMode(.alwaysTemplate)
 
-        if emblemImageView.superview == nil {
-            addSubview(emblemImageView)
+        guard emblemImageView.superview == nil else { return }
 
-            NSLayoutConstraint.activate([
-                emblemImageView.widthAnchor.constraint(equalToConstant: 24),
-                emblemImageView.heightAnchor.constraint(equalToConstant: 24),
-                emblemImageView.centerYAnchor.constraint(equalTo: centerYAnchor)
-            ])
+        addSubview(emblemImageView)
 
-            if position == .leading {
-                emblemImageView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16).isActive = true
-            } else {
-                emblemImageView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16).isActive = true
-            }
+        let iconSize: CGFloat = 24
+        let horizontalInset: CGFloat = 16
+
+        NSLayoutConstraint.activate([
+            emblemImageView.widthAnchor.constraint(equalToConstant: iconSize),
+            emblemImageView.heightAnchor.constraint(equalToConstant: iconSize),
+            emblemImageView.centerYAnchor.constraint(equalTo: centerYAnchor)
+        ])
+
+        if position == .leading {
+            emblemImageView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: horizontalInset).isActive = true
+        } else {
+            emblemImageView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -horizontalInset).isActive = true
         }
     }
 
@@ -217,33 +202,31 @@ class LacquerButton: UIButton {
     // MARK: - Touch Handling
 
     @objc private func buttonTouchDown() {
-        isDepressed = true
+        buttonState.depressed = true
         animatePress(pressed: true)
     }
 
     @objc private func buttonTouchUp() {
-        isDepressed = false
+        buttonState.depressed = false
         animatePress(pressed: false)
     }
 
     private func animatePress(pressed: Bool) {
-        UIView.animate(
-            withDuration: MosaicConstants.AnimationDurations.buttonPress,
-            delay: 0,
-            options: .curveEaseInOut,
-            animations: {
-                self.transform = pressed ? CGAffineTransform(scaleX: 0.96, y: 0.96) : .identity
-                self.alpha = pressed ? 0.9 : 1.0
-            },
-            completion: nil
-        )
+        let timing = MosaicConstants.AnimationDurations.buttonPress
+        let scaleFactor: CGFloat = pressed ? 0.96 : 1.0
+        let alphaValue: CGFloat = pressed ? 0.9 : 1.0
+
+        UIView.animate(withDuration: timing, delay: 0, options: .curveEaseInOut) {
+            self.transform = CGAffineTransform(scaleX: scaleFactor, y: scaleFactor)
+            self.alpha = alphaValue
+        }
     }
 
     // MARK: - State Management
 
     /// Enable or disable the button with appropriate styling
     func setActivated(_ activated: Bool) {
-        if activated && buttonStyle == .locked {
+        if activated && buttonState.style == .locked {
             applyStyle(.primary)
         } else if !activated {
             applyStyle(.locked)
@@ -255,7 +238,7 @@ class LacquerButton: UIButton {
 // MARK: - Circular Icon Button
 
 /// Circular button with just an icon
-class OrbitalIconButton: UIButton {
+final class OrbitalIconButton: UIButton {
 
     // MARK: - Properties
 
@@ -309,14 +292,16 @@ class OrbitalIconButton: UIButton {
     // MARK: - Touch Handling
 
     @objc private func touchDown() {
-        UIView.animate(withDuration: 0.08) {
+        let timing: TimeInterval = 0.08
+        UIView.animate(withDuration: timing) {
             self.transform = CGAffineTransform(scaleX: 0.9, y: 0.9)
             self.alpha = 0.8
         }
     }
 
     @objc private func touchUp() {
-        UIView.animate(withDuration: 0.08) {
+        let timing: TimeInterval = 0.08
+        UIView.animate(withDuration: timing) {
             self.transform = .identity
             self.alpha = 1.0
         }
